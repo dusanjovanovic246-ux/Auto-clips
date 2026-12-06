@@ -1,4 +1,4 @@
-name: DJsmell 3.5 - Every 3 Hours
+name: DJsmell 4.1 - 1000+ Fragrance Catalog
 on:
   schedule:
     - cron: '17 */3 * * *'
@@ -65,7 +65,9 @@ jobs:
               ],
               "performance": "Community reviews generally describe long wear and strong projection. Actual longevity varies by skin and conditions.",
               "occasion": "A natural fit for cool evenings. The heavy sweetness can feel too much in warm weather.",
-              "review": "https://whatscent.app/magazine/lattafa-khamrah-review"
+              "review": "https://whatscent.app/magazine/lattafa-khamrah-review",
+              "category": "arab",
+              "brand": "Lattafa"
             },
             {
               "name": "Khamrah Qahwa",
@@ -90,7 +92,9 @@ jobs:
               ],
               "performance": "Community ratings suggest good staying power and noticeable projection, but individual wear varies.",
               "occasion": "Well suited to cold evenings. The sweet profile may be heavy for hot days.",
-              "review": "https://whatscent.app/magazine/best-long-lasting-lattafa-perfumes-2026"
+              "review": "https://whatscent.app/magazine/best-long-lasting-lattafa-perfumes-2026",
+              "category": "arab",
+              "brand": "Lattafa"
             },
             {
               "name": "Asad",
@@ -115,7 +119,9 @@ jobs:
               ],
               "performance": "Community ratings suggest good longevity and projection. Skin and climate affect the result.",
               "occasion": "A richer option for cooler weather; the spicy opening may not suit everyone.",
-              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026"
+              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026",
+              "category": "arab",
+              "brand": "Lattafa"
             },
             {
               "name": "Oud for Glory",
@@ -140,7 +146,9 @@ jobs:
               ],
               "performance": "Community ratings tend to indicate long wear and strong projection, though individual experiences differ.",
               "occasion": "Suited to cooler days or evenings. Its dark woody profile can be polarizing.",
-              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026"
+              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026",
+              "category": "arab",
+              "brand": "Lattafa"
             },
             {
               "name": "Yara",
@@ -165,7 +173,9 @@ jobs:
               ],
               "performance": "Community ratings suggest moderate longevity and projection rather than an exceptionally strong scent.",
               "occasion": "An easy option for casual wear if you enjoy sweet fragrances. It may be too sugary for some.",
-              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026"
+              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026",
+              "category": "arab",
+              "brand": "Lattafa"
             },
             {
               "name": "Maahir",
@@ -192,7 +202,8 @@ jobs:
               ],
               "performance": "Reliable independent wear measurements are not available for this review. Longevity and projection can vary with skin, application and weather.",
               "occasion": "Its fruity floral character suggests a versatile daytime or evening scent, depending on personal taste.",
-              "review": "https://www.lattafa-usa.com/products/maahir"
+              "review": "https://www.lattafa-usa.com/products/maahir",
+              "category": "arab"
             },
             {
               "name": "Fakhar Extrait",
@@ -219,7 +230,8 @@ jobs:
               ],
               "performance": "Reliable independent wear measurements are not available for this review. Longevity and projection can vary with skin, application and weather.",
               "occasion": "The warmer base may suit evenings, while the citrus opening offers contrast. Try a sample first.",
-              "review": "https://www.lattafa-usa.com/products/fakhar-extrait"
+              "review": "https://www.lattafa-usa.com/products/fakhar-extrait",
+              "category": "arab"
             },
             {
               "name": "Yara Tous",
@@ -246,7 +258,8 @@ jobs:
               ],
               "performance": "Reliable independent wear measurements are not available for this review. Longevity and projection can vary with skin, application and weather.",
               "occasion": "The tropical profile suggests casual spring or summer wear, especially for fans of sweet fruit notes.",
-              "review": "https://www.lattafa-usa.com/products/yara-tous"
+              "review": "https://www.lattafa-usa.com/products/yara-tous",
+              "category": "arab"
             },
             {
               "name": "Honor And Glory",
@@ -273,7 +286,8 @@ jobs:
               ],
               "performance": "A customer review on the brand site reports all-day wear, but this is anecdotal. Projection and longevity are not independently established here.",
               "occasion": "Its sweet spicy composition suggests cooler-weather wear. The mossy base may not appeal to everyone.",
-              "review": "https://www.lattafa-usa.com/products/badee-al-oud-honor-and-glory"
+              "review": "https://www.lattafa-usa.com/products/badee-al-oud-honor-and-glory",
+              "category": "arab"
             },
             {
               "name": "Yara Candy",
@@ -300,7 +314,824 @@ jobs:
               ],
               "performance": "A customer on the brand site reports long wear, but this is anecdotal. Projection and individual longevity are not independently established here.",
               "occasion": "A casual option for fans of sweet fruity fragrances. The candy character can be too sweet for some.",
-              "review": "https://www.lattafa-usa.com/products/yara-candy"
+              "review": "https://www.lattafa-usa.com/products/yara-candy",
+              "category": "arab"
+            },
+            {
+              "name": "Layton",
+              "handle": "parfums-de-marly-layton",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/layton",
+              "photo_page": "https://parfums-de-marly.com/products/layton",
+              "profile": "An aromatic apple and vanilla scent with spicy warmth.",
+              "notes": [
+                [
+                  "Apple, bergamot, cardamom",
+                  "apple fruit",
+                  "The opening features apple, bergamot, cardamom."
+                ],
+                [
+                  "Lavender, violet, geranium",
+                  "lavender flowers",
+                  "The heart introduces lavender, violet, geranium."
+                ],
+                [
+                  "Patchouli, vanilla, guaiacwood, praline",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together patchouli, vanilla, guaiacwood, praline."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its sweet spicy character suggests autumn evenings or cooler days.",
+              "review": "https://parfums-de-marly.com/products/layton"
+            },
+            {
+              "name": "Althair",
+              "handle": "parfums-de-marly-althair",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/althair",
+              "photo_page": "https://parfums-de-marly.com/products/althair",
+              "profile": "A creamy vanilla gourmand with citrus and warm spice.",
+              "notes": [
+                [
+                  "Bergamot, mandarin, elemi",
+                  "mandarin orange",
+                  "The opening features bergamot, mandarin, elemi."
+                ],
+                [
+                  "Orange blossom, cinnamon, cardamom",
+                  "orange blossom",
+                  "The heart introduces orange blossom, cinnamon, cardamom."
+                ],
+                [
+                  "Bourbon vanilla, guaiacwood, praline",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together bourbon vanilla, guaiacwood, praline."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "A rich option for cool weather; its sweetness may feel heavy in heat.",
+              "review": "https://parfums-de-marly.com/products/althair"
+            },
+            {
+              "name": "Herod",
+              "handle": "parfums-de-marly-herod",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/herod",
+              "photo_page": "https://parfums-de-marly.com/products/herod",
+              "profile": "A tobacco and vanilla composition with smoky spice.",
+              "notes": [
+                [
+                  "Cinnamon, pepper",
+                  "Cinnamon stick and nutmegs.jpg",
+                  "The opening features cinnamon, pepper."
+                ],
+                [
+                  "Tobacco leaf, incense, cistus, osmanthus",
+                  "tobacco leaves",
+                  "The heart introduces tobacco leaf, incense, cistus, osmanthus."
+                ],
+                [
+                  "Vanilla, musk, cedarwood",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together vanilla, musk, cedarwood."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The warm tobacco character suggests autumn and winter evenings.",
+              "review": "https://parfums-de-marly.com/products/herod"
+            },
+            {
+              "name": "Greenley",
+              "handle": "parfums-de-marly-greenley",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/greenley",
+              "photo_page": "https://parfums-de-marly.com/products/greenley",
+              "profile": "A crisp green apple fragrance with woody depth.",
+              "notes": [
+                [
+                  "Bergamot, mandarin, green apple",
+                  "green apple fruit",
+                  "The opening features bergamot, mandarin, green apple."
+                ],
+                [
+                  "Petitgrain",
+                  "orange tree leaves",
+                  "The heart introduces petitgrain."
+                ],
+                [
+                  "Ambrox, amberwood, cedarwood",
+                  "cedar wood",
+                  "The base brings together ambrox, amberwood, cedarwood."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its bright character makes it a candidate for spring and summer daytime wear.",
+              "review": "https://parfums-de-marly.com/products/greenley"
+            },
+            {
+              "name": "Percival",
+              "handle": "parfums-de-marly-percival",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/percival",
+              "photo_page": "https://parfums-de-marly.com/products/percival",
+              "profile": "A fresh aromatic scent with citrus and a soft woody base.",
+              "notes": [
+                [
+                  "Bergamot, mandarin, pink pepper",
+                  "mandarin orange",
+                  "The opening features bergamot, mandarin, pink pepper."
+                ],
+                [
+                  "Lavender, iris, cardamom",
+                  "lavender flowers",
+                  "The heart introduces lavender, iris, cardamom."
+                ],
+                [
+                  "Fir balsam, tonka, ambrox, musk",
+                  "fir tree",
+                  "The base brings together fir balsam, tonka, ambrox, musk."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The clean aromatic profile suggests versatile everyday wear.",
+              "review": "https://parfums-de-marly.com/products/percival"
+            },
+            {
+              "name": "Sedley",
+              "handle": "parfums-de-marly-sedley",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/sedley",
+              "photo_page": "https://parfums-de-marly.com/products/sedley",
+              "profile": "A minty citrus fragrance with aromatic woods.",
+              "notes": [
+                [
+                  "Bergamot, spearmint, orange",
+                  "spearmint leaves",
+                  "The opening features bergamot, spearmint, orange."
+                ],
+                [
+                  "Geranium, lavandin, pine",
+                  "lavender flowers",
+                  "The heart introduces geranium, lavandin, pine."
+                ],
+                [
+                  "Sandalwood, ambrox, musk",
+                  "sandalwood",
+                  "The base brings together sandalwood, ambrox, musk."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its fresh profile suggests warm weather and daytime use.",
+              "review": "https://parfums-de-marly.com/products/sedley"
+            },
+            {
+              "name": "Pegasus",
+              "handle": "parfums-de-marly-pegasus",
+              "brand": "Parfums de Marly",
+              "category": "niche",
+              "brand_source": "https://parfums-de-marly.com/products/pegasus",
+              "photo_page": "https://parfums-de-marly.com/products/pegasus",
+              "profile": "A powdery almond and vanilla fragrance with an aromatic edge.",
+              "notes": [
+                [
+                  "Anise, bergamot, almond",
+                  "almond nuts",
+                  "The opening features anise, bergamot, almond."
+                ],
+                [
+                  "Cypress, violet leaves, orange blossom",
+                  "cypress tree",
+                  "The heart introduces cypress, violet leaves, orange blossom."
+                ],
+                [
+                  "Ambrox, vanilla, sandalwood",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together ambrox, vanilla, sandalwood."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "A creamy aromatic option for cooler days and evenings.",
+              "review": "https://parfums-de-marly.com/products/pegasus"
+            },
+            {
+              "name": "Aventus",
+              "handle": "creed-aventus",
+              "brand": "Creed",
+              "category": "niche",
+              "brand_source": "https://creedboutique.com/products/aventus",
+              "photo_page": "https://creedboutique.com/products/aventus",
+              "profile": "A fruity woody scent with a smoky birch character.",
+              "notes": [
+                [
+                  "Bergamot, lemon, blackcurrant leaf",
+                  "lemon fruit",
+                  "The opening features bergamot, lemon, blackcurrant leaf."
+                ],
+                [
+                  "Pineapple, pink pepper, jasmine",
+                  "pineapple fruit",
+                  "The heart introduces pineapple, pink pepper, jasmine."
+                ],
+                [
+                  "Birch, patchouli, musk",
+                  "birch bark",
+                  "The base brings together birch, patchouli, musk."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its fresh woody contrast suggests versatile day or evening wear.",
+              "review": "https://creedboutique.com/products/aventus"
+            },
+            {
+              "name": "Green Irish Tweed",
+              "handle": "creed-green-irish-tweed",
+              "brand": "Creed",
+              "category": "niche",
+              "brand_source": "https://creedboutique.com/products/green-irish-tweed",
+              "photo_page": "https://creedboutique.com/products/green-irish-tweed",
+              "profile": "A green aromatic fragrance with mossy woods.",
+              "notes": [
+                [
+                  "Peppermint, verbena, lemon, bergamot, galbanum",
+                  "peppermint leaves",
+                  "The opening features peppermint, verbena, lemon, bergamot, galbanum."
+                ],
+                [
+                  "Geranium, lavender, violet",
+                  "lavender flowers",
+                  "The heart introduces geranium, lavender, violet."
+                ],
+                [
+                  "Sandalwood, cedarwood, ambroxan, oakmoss",
+                  "oakmoss lichen",
+                  "The base brings together sandalwood, cedarwood, ambroxan, oakmoss."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The green character suggests spring and polished daytime wear.",
+              "review": "https://creedboutique.com/products/green-irish-tweed"
+            },
+            {
+              "name": "Silver Mountain Water",
+              "handle": "creed-silver-mountain-water",
+              "brand": "Creed",
+              "category": "niche",
+              "brand_source": "https://creedboutique.com/products/silver-mountain-water",
+              "photo_page": "https://creedboutique.com/products/silver-mountain-water",
+              "profile": "A crisp citrus and tea fragrance with a soft musky base.",
+              "notes": [
+                [
+                  "Bergamot, blackcurrant, galbanum, orange",
+                  "blackcurrant fruit",
+                  "The opening features bergamot, blackcurrant, galbanum, orange."
+                ],
+                [
+                  "Tea, ozonic accord",
+                  "tea leaves",
+                  "The heart introduces tea, ozonic accord."
+                ],
+                [
+                  "Musk, sandalwood",
+                  "sandalwood",
+                  "The base brings together musk, sandalwood."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "A fresh option for daytime and warm weather.",
+              "review": "https://creedboutique.com/products/silver-mountain-water"
+            },
+            {
+              "name": "Naxos",
+              "handle": "xerjoff-naxos",
+              "brand": "Xerjoff",
+              "category": "niche",
+              "brand_source": "https://www.xerjoff.com/en-uk/products/naxos-eau-de-parfum",
+              "photo_page": "https://www.xerjoff.com/en-uk/products/naxos-eau-de-parfum",
+              "profile": "A honeyed tobacco fragrance with aromatic citrus and vanilla.",
+              "notes": [
+                [
+                  "Lemon, bergamot, lavender, incense",
+                  "lavender flowers",
+                  "The opening features lemon, bergamot, lavender, incense."
+                ],
+                [
+                  "Jasmine, honey, cinnamon, cashmere",
+                  "honeycomb honey",
+                  "The heart introduces jasmine, honey, cinnamon, cashmere."
+                ],
+                [
+                  "Vanilla, tobacco leaf, tonka",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together vanilla, tobacco leaf, tonka."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The honey and tobacco profile suggests autumn or winter evenings.",
+              "review": "https://www.xerjoff.com/en-uk/products/naxos-eau-de-parfum"
+            },
+            {
+              "name": "Hacivat",
+              "handle": "nishane-hacivat",
+              "brand": "Nishane",
+              "category": "niche",
+              "brand_source": "https://nishane.com/product/hacivat/",
+              "photo_page": "https://nishane.com/product/hacivat/",
+              "profile": "A fruity chypre style with pineapple and mossy woods.",
+              "notes": [
+                [
+                  "Bergamot, pineapple, grapefruit",
+                  "pineapple fruit",
+                  "The opening features bergamot, pineapple, grapefruit."
+                ],
+                [
+                  "Jasmine, patchouli, cedarwood",
+                  "jasmine flowers",
+                  "The heart introduces jasmine, patchouli, cedarwood."
+                ],
+                [
+                  "Clearwood, oakmoss, dry timberwood",
+                  "oakmoss lichen",
+                  "The base brings together clearwood, oakmoss, dry timberwood."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its fruity and dry woody contrast suggests versatile daytime wear.",
+              "review": "https://nishane.com/product/hacivat/"
+            },
+            {
+              "name": "Sauvage Elixir",
+              "handle": "dior-sauvage-elixir",
+              "brand": "Dior",
+              "category": "designer",
+              "brand_source": "https://www.dior.com/en_us/beauty/products/sauvage-elixir-Y0996460.html",
+              "photo_page": "https://www.dior.com/en_us/beauty/products/sauvage-elixir-Y0996460.html",
+              "profile": "A dense spicy aromatic scent with a woody finish.",
+              "notes": [
+                [
+                  "Grapefruit, cinnamon, nutmeg, cardamom",
+                  "Cinnamon stick and nutmegs.jpg",
+                  "The opening features grapefruit, cinnamon, nutmeg, cardamom."
+                ],
+                [
+                  "Lavender",
+                  "lavender flowers",
+                  "The heart introduces lavender."
+                ],
+                [
+                  "Rich woods",
+                  "wood grain",
+                  "The base brings together rich woods."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Dior describes this elixir as long wearing and initially strong in projection. Actual performance is individual.",
+              "occasion": "Best considered for cooler weather and evenings; it may be too intense for a small office.",
+              "review": "https://www.dior.com/en_us/beauty/products/sauvage-elixir-Y0996460.html"
+            },
+            {
+              "name": "Homme Intense",
+              "handle": "dior-homme-intense",
+              "brand": "Dior",
+              "category": "designer",
+              "brand_source": "https://www.dior.com/en_us/beauty/products/dior-homme-intense-Y0479201.html",
+              "photo_page": "https://www.dior.com/en_us/beauty/products/dior-homme-intense-Y0479201.html",
+              "profile": "A powdery iris fragrance with ambery warmth and a woody finish.",
+              "notes": [
+                [
+                  "Iris",
+                  "iris flower",
+                  "One key accord is iris."
+                ],
+                [
+                  "Amber accord",
+                  "amber resin",
+                  "Another important facet is amber accord."
+                ],
+                [
+                  "Woody notes",
+                  "wood grain",
+                  "The composition also features woody notes."
+                ]
+              ],
+              "sections": [
+                "IRIS",
+                "AMBER",
+                "WOODS"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The powdery warm character suggests dressier occasions in cool weather.",
+              "review": "https://www.dior.com/en_us/beauty/products/dior-homme-intense-Y0479201.html"
+            },
+            {
+              "name": "Le Male Elixir",
+              "handle": "jean-paul-gaultier-le-male-elixir",
+              "brand": "Jean Paul Gaultier",
+              "category": "designer",
+              "brand_source": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male-elixir/le-male-elixir-parfum-000000000065241566",
+              "photo_page": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male-elixir/le-male-elixir-parfum-000000000065241566",
+              "profile": "A sweet aromatic scent with warm resinous richness.",
+              "notes": [
+                [
+                  "Lavender",
+                  "lavender flowers",
+                  "One key accord is lavender."
+                ],
+                [
+                  "Benzoin",
+                  "benzoin resin",
+                  "Another important facet is benzoin."
+                ],
+                [
+                  "Vanilla",
+                  "Vanilla fruit réunion3.jpg",
+                  "The composition also features vanilla."
+                ]
+              ],
+              "sections": [
+                "LAVENDER",
+                "BENZOIN",
+                "VANILLA"
+              ],
+              "performance": "The brand describes the fragrance as long lasting. Independent wear times are not established here.",
+              "occasion": "Its sweet warmth suggests autumn and winter nights.",
+              "review": "https://www.jeanpaulgaultier.com/us/en_US/p/range-le-male-elixir/le-male-elixir-parfum-000000000065241566"
+            },
+            {
+              "name": "Le Male Le Parfum",
+              "handle": "jean-paul-gaultier-le-male-le-parfum",
+              "brand": "Jean Paul Gaultier",
+              "category": "designer",
+              "brand_source": "https://www.jeanpaulgaultier.com/ww/en/p/range-le-male/le-male-le-parfum-eau-de-parfum-intense-000000000065156533",
+              "photo_page": "https://www.jeanpaulgaultier.com/ww/en/p/range-le-male/le-male-le-parfum-eau-de-parfum-intense-000000000065156533",
+              "profile": "A warm, powdery aromatic fragrance.",
+              "notes": [
+                [
+                  "Cardamom",
+                  "cardamom pods",
+                  "The opening features cardamom."
+                ],
+                [
+                  "Lavender, iris",
+                  "lavender flowers",
+                  "The heart introduces lavender, iris."
+                ],
+                [
+                  "Vanilla",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together vanilla."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its spicy vanilla profile suggests cooler evenings and dressier wear.",
+              "review": "https://www.jeanpaulgaultier.com/ww/en/p/range-le-male/le-male-le-parfum-eau-de-parfum-intense-000000000065156533"
+            },
+            {
+              "name": "Eros EDT",
+              "handle": "versace-eros-edt",
+              "brand": "Versace",
+              "category": "designer",
+              "brand_source": "https://www.versace.com/row/en/men/accessories/fragrances-body-care/eros/eros-edt-50-ml/R740008-R050MLS_RNUL.html",
+              "photo_page": "https://www.versace.com/row/en/men/accessories/fragrances-body-care/eros/eros-edt-50-ml/R740008-R050MLS_RNUL.html",
+              "profile": "A minty fruity fragrance with a sweet woody finish.",
+              "notes": [
+                [
+                  "Lemon, mandarin, mint, apple",
+                  "spearmint leaves",
+                  "The opening features lemon, mandarin, mint, apple."
+                ],
+                [
+                  "Geranium, clary sage, amber accord",
+                  "geranium flowers",
+                  "The heart introduces geranium, clary sage, amber accord."
+                ],
+                [
+                  "Cedar, vetiver, patchouli, sandalwood, vanilla",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together cedar, vetiver, patchouli, sandalwood, vanilla."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The lively sweet character suggests casual evenings and social occasions.",
+              "review": "https://www.versace.com/row/en/men/accessories/fragrances-body-care/eros/eros-edt-50-ml/R740008-R050MLS_RNUL.html"
+            },
+            {
+              "name": "Dylan Blue EDT",
+              "handle": "versace-dylan-blue-edt",
+              "brand": "Versace",
+              "category": "designer",
+              "brand_source": "https://www.versace.com/us/en/men/accessories/fragrances-body-care/dylan-blue-pour-homme/dylan-blue-pour-homme-edt-100-ml-blue/R721010-R100MLS_RNUL.html",
+              "photo_page": "https://www.versace.com/us/en/men/accessories/fragrances-body-care/dylan-blue-pour-homme/dylan-blue-pour-homme-edt-100-ml-blue/R721010-R100MLS_RNUL.html",
+              "profile": "A fresh aquatic aromatic fragrance with a darker spicy base.",
+              "notes": [
+                [
+                  "Water notes, fig leaf, bergamot, grapefruit",
+                  "grapefruit fruit",
+                  "The opening features water notes, fig leaf, bergamot, grapefruit."
+                ],
+                [
+                  "Violet leaf, patchouli, papyrus, pepper, ambroxan",
+                  "black peppercorns",
+                  "The heart introduces violet leaf, patchouli, papyrus, pepper, ambroxan."
+                ],
+                [
+                  "Musk, tonka, saffron, frankincense",
+                  "saffron spice",
+                  "The base brings together musk, tonka, saffron, frankincense."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "A versatile clean style for casual daytime or evening wear.",
+              "review": "https://www.versace.com/us/en/men/accessories/fragrances-body-care/dylan-blue-pour-homme/dylan-blue-pour-homme-edt-100-ml-blue/R721010-R100MLS_RNUL.html"
+            },
+            {
+              "name": "Stronger With You Intensely",
+              "handle": "emporio-armani-stronger-with-you-intensely",
+              "brand": "Emporio Armani",
+              "category": "designer",
+              "brand_source": "https://www.giorgioarmanibeauty-usa.com/fragrances/stronger-with-you-intensely-eau-de-parfum/ww-00180-arm.html",
+              "photo_page": "https://www.giorgioarmanibeauty-usa.com/fragrances/stronger-with-you-intensely-eau-de-parfum/ww-00180-arm.html",
+              "profile": "A sweet amber fougere with spicy and aromatic facets.",
+              "notes": [
+                [
+                  "Pink pepper",
+                  "pink peppercorns",
+                  "One key accord is pink pepper."
+                ],
+                [
+                  "Lavender, chestnut accord",
+                  "chestnuts",
+                  "Another important facet is lavender, chestnut accord."
+                ],
+                [
+                  "Vanilla",
+                  "Vanilla fruit réunion3.jpg",
+                  "The composition also features vanilla."
+                ]
+              ],
+              "sections": [
+                "SPICE",
+                "AROMATIC HEART",
+                "VANILLA"
+              ],
+              "performance": "Some customer reviews on the brand site describe all day wear. That is anecdotal rather than a measured result.",
+              "occasion": "The rich sweetness suggests cold weather and evening wear.",
+              "review": "https://www.giorgioarmanibeauty-usa.com/fragrances/stronger-with-you-intensely-eau-de-parfum/ww-00180-arm.html"
+            },
+            {
+              "name": "Y Eau de Parfum",
+              "handle": "yves-saint-laurent-y-eau-de-parfum",
+              "brand": "Yves Saint Laurent",
+              "category": "designer",
+              "brand_source": "https://www.yslbeautyus.com/fragrance/mens-fragrances/y/y-eau-de-parfum/727YSL.html",
+              "photo_page": "https://www.yslbeautyus.com/fragrance/mens-fragrances/y/y-eau-de-parfum/727YSL.html",
+              "profile": "A clean woody aromatic fragrance.",
+              "notes": [
+                [
+                  "Sage",
+                  "sage leaves",
+                  "One key accord is sage."
+                ],
+                [
+                  "Geranium",
+                  "geranium flowers",
+                  "Another important facet is geranium."
+                ],
+                [
+                  "Wood",
+                  "wood grain",
+                  "The composition also features wood."
+                ]
+              ],
+              "sections": [
+                "SAGE",
+                "GERANIUM",
+                "WOODS"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The fresh woody style suggests everyday wear.",
+              "review": "https://www.yslbeautyus.com/fragrance/mens-fragrances/y/y-eau-de-parfum/727YSL.html"
+            },
+            {
+              "name": "Bleu de Chanel EDP",
+              "handle": "chanel-bleu-de-chanel-edp",
+              "brand": "Chanel",
+              "category": "designer",
+              "brand_source": "https://www.chanel.com/us/fragrance/p/107360/bleu-de-chanel-eau-de-parfum-spray/",
+              "photo_page": "https://www.chanel.com/us/fragrance/p/107360/bleu-de-chanel-eau-de-parfum-spray/",
+              "profile": "An aromatic woody fragrance with an amber and musk character.",
+              "notes": [
+                [
+                  "Aromatic freshness",
+                  "aromatic herbs",
+                  "One key accord is aromatic freshness."
+                ],
+                [
+                  "Amber and musk",
+                  "amber resin",
+                  "Another important facet is amber and musk."
+                ],
+                [
+                  "Sandalwood",
+                  "sandalwood",
+                  "The composition also features sandalwood."
+                ]
+              ],
+              "sections": [
+                "AROMATIC",
+                "AMBER & MUSK",
+                "SANDALWOOD"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "A polished style for everyday or formal wear.",
+              "review": "https://www.chanel.com/us/fragrance/p/107360/bleu-de-chanel-eau-de-parfum-spray/"
+            },
+            {
+              "name": "La Nuit de L Homme EDT",
+              "handle": "yves-saint-laurent-la-nuit-de-l-homme-edt",
+              "brand": "Yves Saint Laurent",
+              "category": "designer",
+              "brand_source": "https://www.yslbeautyus.com/fragrance/mens-fragrances/la-nuit-de-lhomme/la-nuit-de-lhomme-eau-de-toilette-spray/3365440328624.html",
+              "photo_page": "https://www.yslbeautyus.com/fragrance/mens-fragrances/la-nuit-de-lhomme/la-nuit-de-lhomme-eau-de-toilette-spray/3365440328624.html",
+              "profile": "A warm aromatic fragrance with a soft spicy profile.",
+              "notes": [
+                [
+                  "Cardamom",
+                  "cardamom pods",
+                  "One key accord is cardamom."
+                ],
+                [
+                  "Cedarwood",
+                  "cedar wood",
+                  "Another important facet is cedarwood."
+                ],
+                [
+                  "Coumarin",
+                  "tonka beans",
+                  "The composition also features coumarin."
+                ]
+              ],
+              "sections": [
+                "CARDAMOM",
+                "CEDARWOOD",
+                "COUMARIN"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its warm spice suggests evening or close settings.",
+              "review": "https://www.yslbeautyus.com/fragrance/mens-fragrances/la-nuit-de-lhomme/la-nuit-de-lhomme-eau-de-toilette-spray/3365440328624.html"
+            },
+            {
+              "name": "9 PM",
+              "handle": "afnan-9-pm",
+              "brand": "Afnan",
+              "category": "arab",
+              "brand_source": "https://afnan.com/products/9-pm",
+              "photo_page": "https://afnan.com/products/9-pm",
+              "profile": "A sweet fruity aromatic scent with a warm vanilla base.",
+              "notes": [
+                [
+                  "Bergamot, lavandin, cinnamon, apple",
+                  "apple fruit",
+                  "The opening features bergamot, lavandin, cinnamon, apple."
+                ],
+                [
+                  "Lily of the valley, orange blossom",
+                  "orange blossom",
+                  "The heart introduces lily of the valley, orange blossom."
+                ],
+                [
+                  "Patchouli, amber, vanilla, tonka",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base brings together patchouli, amber, vanilla, tonka."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "Its sweetness suggests cooler evenings and social occasions.",
+              "review": "https://afnan.com/products/9-pm"
+            },
+            {
+              "name": "Supremacy Not Only Intense",
+              "handle": "afnan-supremacy-not-only-intense",
+              "brand": "Afnan",
+              "category": "arab",
+              "brand_source": "https://uae.afnan.com/products/supremacy-not-only-intense-perfume",
+              "photo_page": "https://uae.afnan.com/products/supremacy-not-only-intense-perfume",
+              "profile": "A fruity mossy fragrance with a warm musky finish.",
+              "notes": [
+                [
+                  "Bergamot, apple, blackcurrant",
+                  "blackcurrant fruit",
+                  "The opening features bergamot, apple, blackcurrant."
+                ],
+                [
+                  "Lavender, patchouli, oakmoss",
+                  "lavender flowers",
+                  "The heart introduces lavender, patchouli, oakmoss."
+                ],
+                [
+                  "Saffron, musk, ambergris",
+                  "saffron spice",
+                  "The base brings together saffron, musk, ambergris."
+                ]
+              ],
+              "sections": [
+                "TOP NOTES",
+                "HEART NOTES",
+                "BASE NOTES"
+              ],
+              "performance": "Independent wear times are not established in this guide. Longevity and projection vary with skin, temperature and application.",
+              "occasion": "The fruity mossy character suggests day or evening wear.",
+              "review": "https://uae.afnan.com/products/supremacy-not-only-intense-perfume"
             }
           ]
           CATALOG_JSON
@@ -313,17 +1144,81 @@ jobs:
           catalog=json.loads(base.read_text())
           if extra.exists():
            catalog+=json.loads(extra.read_text())
+          # Import an openly licensed factual catalog; do not invent missing notes or performance.
+          import csv,io,unicodedata,urllib.request, collections
+          from urllib.parse import urlsplit
+          DATA='https://raw.githubusercontent.com/Scento-com/perfume-dataset/main/'
+          ATTR='Scento — https://www.scento.com/perfume-database (CC BY 4.0; adapted into narration)'
+          def norm(s):
+           return re.sub('[^a-z0-9]','',unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower())
+          def key(brand,name):
+           brand=norm(brand).replace('emporioarmani','giorgioarmani')
+           name=re.sub(r'\b(?:eau de parfum|eau de toilette|edp|edt)\b','',name.lower())
+           return brand,norm(name)
+          def split(s):return list(dict.fromkeys(x.strip() for x in (s or '').split(';') if x.strip()))
+          def phrase(xs):return ', '.join(xs[:-1])+' and '+xs[-1] if len(xs)>1 else xs[0] if xs else ''
+          def load_csv(name):
+           req=urllib.request.Request(DATA+name,headers={'User-Agent':'DJsmell-catalog/4.1'})
+           with urllib.request.urlopen(req,timeout=45) as r:
+            return list(csv.DictReader(io.StringIO(r.read().decode('utf-8-sig'))))
+          def adapt(row,houses):
+           brand=row.get('house','').strip();name=row.get('name','').strip();rid=row.get('id','').strip()
+           page=row.get('url','').strip()
+           if not brand or not name or not re.fullmatch(r'[a-z0-9][a-z0-9-]*',rid) or urlsplit(page).hostname!='www.scento.com':return None
+           h=houses.get(row.get('house_id'),{});typ=h.get('type','').lower()
+           category={'arabian':'arab','designer':'designer','niche':'niche','heritage':'niche'}.get(typ)
+           if not category:return None
+           # Use actual pyramid where provided, otherwise label the notes as unranked.
+           notes=[];sections=[];queries=[]
+           for field,label,lead in [('top_notes','TOP NOTES','The listed opening notes include '),('heart_notes','HEART NOTES','The listed heart notes include '),('base_notes','BASE NOTES','The listed base notes include ')]:
+            vals=split(row.get(field))[:5]
+            if vals:
+             notes.append([', '.join(vals),vals[0]+' photograph',lead+phrase(vals)+'.']);sections.append(label);queries.append(vals)
+           if not notes:
+            vals=split(row.get('notes'))[:9]
+            for start in range(0,len(vals),3):
+             group=vals[start:start+3];notes.append([', '.join(group),group[0]+' photograph',('The listed notes include ' if start==0 else 'Other listed notes include ')+phrase(group)+'.']);sections.append('FEATURED NOTES');queries.append(group)
+           if not notes:return None
+           char=split(row.get('character'))[:4];flat=split(row.get('notes'))
+           profile=('Its listed scent character is '+phrase(char)+'.') if char else ('Its listed notes include '+phrase(flat[:3] or queries[0][:3])+'.')
+           seasons=split(row.get('seasons'));times=split(row.get('times_of_day'));times=[{'day':'daytime','night':'nighttime'}.get(x,x) for x in times]
+           occasion='The source lists '+phrase(seasons)+' as suitable seasons.' if seasons else 'Seasonal suitability is not documented in this source.'
+           if times:occasion+=' Suggested wear times include '+phrase(times)+'.'
+           return dict(name=name,brand=brand,handle='scento-'+rid,category=category,profile=profile,notes=notes,sections=sections,note_queries=queries,performance='Reliable longevity and projection estimates are not available in this source. Performance varies by skin and conditions.',occasion=occasion,review=page,brand_source=page,photo_page=page,dataset_source=ATTR,source_id=rid)
+          oldkeys={key(p.get('brand','Lattafa'),p['name']) for p in catalog}
+          try:
+           houses={x['id']:x for x in load_csv('houses.csv')}
+           rows=load_csv('perfumes.csv')
+           def rank(row):
+            try:return int(row.get('popularity_rank') or 999999)
+            except ValueError:return 999999
+           rows.sort(key=rank);added=[]
+           for row in rows:
+            p=adapt(row,houses)
+            if p is None:continue
+            k=key(p['brand'],p['name'])
+            if k in oldkeys:continue
+            oldkeys.add(k);added.append(p)
+           catalog+=added
+           print('External rows:',len(rows),'usable unique added:',len(added),'total:',len(catalog),flush=True)
+           Path('djsmell-import-report.json').write_text(json.dumps({'source':ATTR,'source_rows':len(rows),'imported':len(added),'total':len(catalog),'categories':dict(collections.Counter(p['category'] for p in catalog))},indent=2))
+           if len(catalog)<1000:print('WARNING: fewer than 1000 usable distinct candidates after validation; do not count missing rows.',flush=True)
+          except Exception as e:
+           print('WARNING: external catalog unavailable; using existing catalog only:',repr(e),flush=True)
+           Path('djsmell-import-report.json').write_text(json.dumps({'error':str(e),'total':len(catalog)},indent=2))
           seen=set(json.loads(state.read_text())) if state.exists() else set()
           selected=[]; handles=set()
           for p in catalog:
            h=p['handle']
+           p.setdefault('category','arab')
+           if p['category'] not in ('niche','designer','arab'):raise ValueError('Invalid category: '+p['category'])
            if not re.fullmatch(r'[a-z0-9][a-z0-9-]*',h):raise ValueError('Invalid handle: '+h)
            if h in seen or h in handles:continue
            handles.add(h);selected.append(p)
           target=int(os.environ['CLIP_COUNT'])
           base.write_text(json.dumps(selected,ensure_ascii=False))
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'count={len(selected)}\ntarget={target}\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('New perfume candidates (target: 5): '+str(len(selected))+'\n'+'\n'.join('- '+p['name'] for p in selected)+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('New perfume candidates (target: 5): '+str(len(selected))+'\n')
           if not selected:print('Catalog exhausted. Add researched entries to djsmell-catalog.json. No duplicates generated.')
           PYTHON_CODE
       - name: Install video renderer and voice
@@ -332,7 +1227,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-lato espeak-ng libsndfile1
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install 'Pillow>=10,<13' 'requests>=2.32,<3' 'kokoro==0.9.4' 'soundfile' 'numpy'
+          python -m pip install 'Pillow>=10,<13' 'requests>=2.32,<3' 'kokoro==0.9.4' 'soundfile' 'numpy' 'beautifulsoup4'
           python -m spacy download en_core_web_sm
       - name: Render real photo reviews
         id: render
@@ -344,7 +1239,9 @@ jobs:
           cat > scent_files.py <<'PYTHON_CODE'
           import os,sys,re,math,json,wave,subprocess,hashlib,datetime,html,io
           from pathlib import Path
-          from urllib.parse import quote
+          from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+          from bs4 import BeautifulSoup
+          import unicodedata
           from PIL import Image,ImageOps,ImageDraw,ImageFont,ImageFilter
           import requests
           import numpy as np
@@ -362,20 +1259,67 @@ jobs:
             p=ROOT/'assets'/f'{key}{e}'
             if p.exists():return Image.open(p).convert('RGB'),{'source':str(p),'rights':'Confirm your own permission'}
            return None
+          def normalized(t):
+           t=unicodedata.normalize('NFKD',str(t)).encode('ascii','ignore').decode().lower()
+           for a,b in [('edt','eau de toilette'),('edp','eau de parfum')]:t=re.sub(r'\b'+a+r'\b',b,t)
+           return re.sub(r'[^a-z0-9]+',' ',t).strip()
           def product_photo(p):
            own=local_image(p['handle']);
            if own:return own
            urls=[]
            if p.get('photo'):urls.append(p['photo'])
-           try:
-            
-            if p.get('brand','Lattafa').lower()!='lattafa':raise ValueError('Use the supplied or local photo for this brand')
-            r=S.get('https://www.lattafa-usa.com/products/'+p['handle']+'.js',timeout=25);r.raise_for_status();j=r.json();
-            if p['name'].lower() not in j.get('title','').lower() and p['handle']!='badee-al-oud-glory':raise ValueError('Product title mismatch')
-            for u in j.get('images',[])[:3]:urls.append('https:'+u if u.startswith('//') else u)
-           except Exception as e:print('Brand photo lookup:',e,flush=True)
-           for url in urls:
-            try:return get_image(url),{'source':url,'page':p.get('photo_page','https://www.lattafa-usa.com/products/'+p['handle']),'rights':'Third-party product photo; preview only until permission is cleared'}
+           page=p.get('photo_page') or p.get('brand_source') or 'https://www.lattafa-usa.com/products/'+p['handle']
+           def matches(title):
+            return set(normalized(p['name']).split()).issubset(set(normalized(title).split())) or p['handle']=='badee-al-oud-glory'
+           if '/products/' in page:
+            try:
+             u=urlsplit(page);endpoint=urlunsplit((u.scheme,u.netloc,u.path.rstrip('/')+'.js','',''))
+             r=S.get(endpoint,timeout=20);r.raise_for_status();j=r.json()
+             if not matches(j.get('title','')):raise ValueError('Product title mismatch')
+             for u in j.get('images',[])[:4]:
+              if isinstance(u,str):urls.append(urljoin(page,u))
+            except Exception as e:print('Product JSON lookup:',e,flush=True)
+           if p.get('dataset_source'):
+            try:
+             r=S.get(page,timeout=25);r.raise_for_status();soup=BeautifulSoup(r.text,'html.parser')
+             # Only explicit fragrance-labelled images, never a generic site/decant thumbnail.
+             for img in soup.find_all('img'):
+              alt=normalized(img.get('alt',''))
+              if not matches(alt) or not set(normalized(p['brand']).split()).issubset(set(alt.split())):continue
+              if re.search(r'\b(vial|decant|sample|inspired|atomizer|logo|brand story)\b',alt):continue
+              u=img.get('src') or img.get('data-src')
+              if u and not u.startswith('data:'):urls.append(urljoin(r.url,u))
+             body=' '.join(soup.stripped_strings)
+             m=re.search(r'(?:Based on aggregated user reviews,|Based on user reviews,)\s+[^.!?]{0,220}?has\s+(very weak|weak|moderate|long[- ]lasting|eternal)\s+longevity\s+with\s+(soft|moderate|strong|enormous)\s+projection',body,re.I)
+             if not m:m=re.search(r'Longevity\s+(Very weak|Weak|Moderate|Long lasting|Eternal)\s+Projection\s+(Soft|Moderate|Strong|Enormous)\b',body,re.I)
+             if m:
+              longevity={'long lasting':'long-lasting','eternal':'very long-lasting'}.get(m[1].lower(),m[1].lower())
+              p['performance']='Aggregated user reports describe '+longevity+' longevity and '+m[2].lower()+' projection. Results vary by skin and conditions.'
+            except Exception as e:print('Dataset page lookup:',e,flush=True)
+            if not urls:raise RuntimeError('No explicitly labelled product photo: '+p['name']+'; add assets/'+p['handle']+'.jpg')
+           if not urls:
+            try:
+             r=S.get(page,timeout=25);r.raise_for_status(); soup=BeautifulSoup(r.text,'html.parser')
+             og=soup.find('meta',property='og:title');heading=(og.get('content','') if og else '')+' '+(soup.title.get_text() if soup.title else '')
+             if not matches(heading):raise ValueError('Product page title mismatch')
+             def visit(o):
+              if isinstance(o,list):
+               for v in o:visit(v)
+              elif isinstance(o,dict):
+               if 'Product' in ([o.get('@type')] if isinstance(o.get('@type'),str) else o.get('@type',[])) and matches(o.get('name','')):
+                v=o.get('image',[]);v=[v] if isinstance(v,(str,dict)) else v
+                for i in v:
+                 u=i.get('url') or i.get('contentUrl') if isinstance(i,dict) else i
+                 if isinstance(u,str):urls.append(urljoin(r.url,u))
+               if '@graph' in o:visit(o['@graph'])
+             for node in soup.find_all('script',type='application/ld+json'):
+              try:visit(json.loads(node.get_text()))
+              except Exception:pass
+             for node in soup.find_all('meta',property='og:image'):
+              if node.get('content'):urls.append(urljoin(r.url,node['content']))
+            except Exception as e:print('Product page lookup:',e,flush=True)
+           for url in dict.fromkeys(urls):
+            try:return get_image(url),{'source':url,'page':page,'rights':'Third-party product photo; preview only until permission is cleared'}
             except Exception as e:print('Photo failed:',e,flush=True)
            raise RuntimeError('No real product photo for '+p['name']+'; add assets/'+p['handle']+'.jpg. No fake substitute.')
           def note_photo(q):
@@ -383,7 +1327,7 @@ jobs:
            if own:return own
            api='https://commons.wikimedia.org/w/api.php';params={'action':'query','format':'json','prop':'imageinfo','iiprop':'url|extmetadata','iiurlwidth':1400}
            if q.lower().endswith('.jpg'):params['titles']='File:'+q
-           else:params.update(generator='search',gsrsearch=q+' filetype:bitmap',gsrnamespace=6,gsrlimit=12)
+           else:params.update(generator='search',gsrsearch=q.replace(' photograph','')+' filetype:bitmap',gsrnamespace=6,gsrlimit=12)
            r=S.get(api,params=params,timeout=30);r.raise_for_status();pages=r.json().get('query',{}).get('pages',{}).values()
            for page in sorted(pages,key=lambda x:x.get('index',0)):
             try:
@@ -458,7 +1402,14 @@ jobs:
            work=CACHE/str(k);work.mkdir(exist_ok=True);credits=[];bottle,credit=product_photo(p);credits.append(credit)
            scenes=[('SCENT PROFILE',p['name'],p.get('brand','Lattafa')+' '+p['name']+'. '+p['profile'],bottle,True)]
            for i,(detail,q,line) in enumerate(p['notes']):
-            img,c=note_photo(q);credits.append(c);scenes.append((['TOP NOTES','HEART NOTES','BASE NOTES'][i],detail,line,img,False))
+            if p.get('note_queries'):
+             img=None
+             for candidate in p['note_queries'][i]:
+              try:img,c=note_photo(candidate+' photograph');break
+              except Exception as e:print('Alternate note image:',e,flush=True)
+             if img is None:raise RuntimeError('No licensed note visual for '+detail)
+            else:img,c=note_photo(q)
+            credits.append(c);scenes.append((p.get('sections',['TOP NOTES','HEART NOTES','BASE NOTES'])[i],detail,line,img,False))
            scenes.extend([('PERFORMANCE','Longevity & projection',p['performance'],bottle,True),('WHEN TO WEAR','Season & occasion',p['occasion'],bottle,True)])
            segments=[]
            for i,(section,detail,line,img,is_bottle) in enumerate(scenes):
@@ -482,19 +1433,34 @@ jobs:
            seconds=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(joined)],text=True).strip())
            bgm=work/'music.wav';music(bgm,seconds)
            ff('-i',joined,'-i',bgm,'-filter_complex','[0:a]aformat=channel_layouts=stereo,volume=1.0[v];[1:a]volume=0.10[m];[v][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]','-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart',dest)
-           dest.with_suffix('.json').write_text(json.dumps({'title':p.get('brand','Lattafa')+' '+p['name']+' | Fragrance Guide','script':[s[2] for s in scenes],'brand_source':p.get('brand_source','https://www.lattafa-usa.com/products/'+p['handle']),'performance_source':p['review'],'visual_credits':credits,'voice':os.getenv('TTS_VOICE','am_michael'),'music':'Original synthesized ambient instrumental','publication':'Review all photo rights and attribution before publishing. Not a personal wear test. Captions approximate speech timing. #fragrance #perfume'},indent=2,ensure_ascii=False));print(dest,flush=True)
+           dest.with_suffix('.json').write_text(json.dumps({'title':p.get('brand','Lattafa')+' '+p['name']+' | Fragrance Guide','category':p.get('category','arab'),'script':[s[2] for s in scenes],'brand_source':p.get('brand_source','https://www.lattafa-usa.com/products/'+p['handle']),'performance_source':p['review'],'dataset_attribution':p.get('dataset_source'),'visual_credits':credits,'voice':os.getenv('TTS_VOICE','am_michael'),'music':'Original synthesized ambient instrumental','publication':'Review all photo rights and attribution before publishing. Not a personal wear test. Captions approximate speech timing. #fragrance #perfume'},indent=2,ensure_ascii=False));print(dest,flush=True)
           if __name__=='__main__':
            completed=[];failures=[]
            target=int(os.environ['CLIP_COUNT'])
-           for p in CAT:
-            if len(completed)>=target:break
-            i=len(completed)+1
+           quotas={'niche':2,'designer':2,'arab':1};counts={k:0 for k in quotas}
+           pools={k:[p for p in CAT if p.get('category','arab')==k] for k in quotas}
+           tried=set()
+           def attempt(p):
+            h=p['handle'];tried.add(h);i=len(completed)+1
             try:
-             render(p,i);completed.append(p['handle'])
+             render(p,i);completed.append(h);counts[p.get('category','arab')]+=1
+             return True
             except Exception as e:
-             print('Failed:',p['handle'],repr(e),flush=True);failures.append(p['handle'])
-             for ext in ('.mp4','.json'):
-              (OUT/f'{i:02}-{p["handle"]}{ext}').unlink(missing_ok=True)
+             print('Failed:',h,repr(e),flush=True);failures.append(h)
+             for ext in ('.mp4','.json'):(OUT/f'{i:02}-{h}{ext}').unlink(missing_ok=True)
+             return False
+           # First try a balanced batch, then fill gaps using any category. Bound requests per run.
+           for category in ('niche','designer','arab','niche','designer'):
+            attempts=0
+            for p in pools[category]:
+             if p['handle'] in tried:continue
+             if len(tried)>=25 or attempts>=4:break
+             attempts+=1
+             if attempt(p):break
+           for p in CAT:
+            if len(completed)>=target or len(tried)>=25:break
+            if p['handle'] not in tried:attempt(p)
+           print('Category totals:',counts,flush=True)
            (ROOT/'work34-completed.json').write_text(json.dumps(completed))
            with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'completed={len(completed)}\n')
            with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(f'\nRendered: {len(completed)} / {target}. Failed: {", ".join(failures) or "none"}\n')
@@ -505,7 +1471,9 @@ jobs:
         if: steps.render.outputs.completed != '' && steps.render.outputs.completed != '0'
         with:
           name: djsmell-${{ github.run_id }}
-          path: shorts/
+          path: |
+            shorts/
+            djsmell-import-report.json
           if-no-files-found: error
           retention-days: 3
       - name: Save generation history after successful upload
