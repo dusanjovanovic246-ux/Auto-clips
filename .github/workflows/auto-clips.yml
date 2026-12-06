@@ -1,6 +1,12 @@
-name: Daily Shorts - 5 videos
+name: Daily Shorts 2.0 - Gameplay Stories
 on:
   workflow_dispatch:
+    inputs:
+      count:
+        description: 'Number of videos (1 for quality test, 5 for normal run)'
+        type: choice
+        options: ['1', '5']
+        default: '1'
   schedule:
     - cron: '17 9 * * *'
       timezone: 'Europe/Belgrade'
@@ -12,174 +18,248 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install free tools
+      - name: Install video and voice tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core
-          python -m pip install 'Pillow>=10,<13'
-      - name: Generate five clips
-        env:
-          WIKI_USER_AGENT: DailyShortsGenerator/1.0 (https://github.com/${{ github.repository }})
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install 'Pillow>=10,<13' 'piper-tts==1.4.2'
+          python -m piper.download_voices en_US-ljspeech-medium
+      - name: Start free local AI (no API key)
+        id: local_ai
+        continue-on-error: true
+        timeout-minutes: 12
         run: |
-          cat > generate.py <<'PYTHON_CODE'
-          import argparse, datetime as dt, json, math, os, random, re, shutil, subprocess, tempfile, textwrap, urllib.parse, urllib.request, wave
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install-ollama.sh
+          sh /tmp/install-ollama.sh
+          if ! curl -fsS http://127.0.0.1:11434/api/tags; then
+            nohup ollama serve > /tmp/ollama.log 2>&1 &
+          fi
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/tags; then break; fi
+            sleep 2
+          done
+          ollama pull qwen2.5:1.5b
+      - name: Generate gameplay stories
+        env:
+          USE_AI: ${{ steps.local_ai.outcome == 'success' && '1' || '0' }}
+          CLIP_COUNT: ${{ inputs.count || '5' }}
+        run: |
+          cat > autoclip2.py <<'PYTHON_CODE'
+          import argparse, datetime, hashlib, json, math, os, random, re, subprocess, urllib.request, wave, bisect
           from pathlib import Path
           from PIL import Image, ImageDraw, ImageFont
 
-          W,H=720,1280
-          FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-          BOLD='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-          UA='DailyShortsGenerator/1.0 (educational video creator; https://github.com)'
-          BACKUP=[
-          ('The Moon', 'The Moon is moving away from Earth by roughly four centimeters per year. Scientists measure the distance using laser pulses reflected by instruments on the lunar surface. The Moon also helps drive ocean tides through its gravitational pull.', 'https://science.nasa.gov/moon/'),
-          ('Octopuses', 'An octopus has three hearts. Two pump blood toward its gills, while the third circulates blood around the body. Its blood uses a copper-containing protein called hemocyanin to carry oxygen.', 'https://ocean.si.edu/ocean-life/invertebrates/octopuses'),
-          ('Venus', 'Venus rotates so slowly that one rotation takes longer than one orbit around the Sun. It also rotates in the opposite direction to most planets. Its thick atmosphere traps heat, making its surface hotter than Mercury.', 'https://science.nasa.gov/venus/'),
-          ('Saturn', 'Saturn has rings made mostly of ice particles, with some rock and dust. The particles range from tiny grains to much larger chunks. Saturn is also the second-largest planet in our solar system.', 'https://science.nasa.gov/saturn/'),
-          ('The blue whale', 'The blue whale is the largest animal known to have lived on Earth. It feeds primarily on tiny animals called krill. Blue whales can communicate using low-frequency sounds that travel through the ocean.', 'https://www.fisheries.noaa.gov/species/blue-whale'),
-          ('Mars', 'Mars is home to Olympus Mons, the largest known volcano in our solar system. The reddish color of the planet comes from iron oxides in its surface materials. Mars has two small moons named Phobos and Deimos.', 'https://science.nasa.gov/mars/'),
-          ('Jupiter', 'Jupiter is the largest planet in the solar system. Its Great Red Spot is a giant storm that has been observed for a very long time. The planet has no solid surface like the one we walk on.', 'https://science.nasa.gov/jupiter/'),
-          ('Neptune', 'Neptune is the most distant major planet from the Sun. Its atmosphere contains methane, which absorbs red light. It is known for powerful winds and takes about 165 Earth years to orbit the Sun.', 'https://science.nasa.gov/neptune/'),
-          ('Mercury', 'Mercury is the closest planet to the Sun. It takes only about 88 Earth days to complete an orbit. Unlike Earth, it has almost no atmosphere to trap heat and redistribute it around the planet.', 'https://science.nasa.gov/mercury/'),
-          ('Uranus', 'Uranus rotates on its side compared with most planets. A single orbit takes about 84 Earth years. Its atmosphere contains methane, and the planet has a system of faint rings.', 'https://science.nasa.gov/uranus/'),
-          ]
-          SAFE_CATS=re.compile(r'astronom|planet|mammal|bird|animal|insect|volcan|geolog|ocean|mathemat|physics|chemistry|computing|software|programming|architecture|botan|plant|fungi|engineering|spacecraft|space telescope',re.I)
-          BLOCK=re.compile(r'attack|shooting|massacre|murder|suicide|terror|warfare|weapon|assault|bomb|genocide|sexual|porn|drug|disease|syndrome|election|politic|death|killed|fatal|disaster|crime|extremis|\bwar\b|\bsex\b',re.I)
+          ROOT=Path.cwd(); OUT=ROOT/'shorts'; TMP=ROOT/'work'; OUT.mkdir(exist_ok=True); TMP.mkdir(exist_ok=True)
+          FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+          W,H,FPS=1080,1920,30
+          THEMES=['a mistaken delivery','a suspicious roommate','an unexpected job interview','a wedding seating mistake','an anonymous note in a library','a neighbor who keeps borrowing things','a family group chat mistake','a lost wallet on a train','a secret birthday party','a strange restaurant bill','a mistaken phone number','a coworker taking credit','a suitcase mix-up','a surprising online purchase','a coffee shop misunderstanding','a noisy upstairs neighbor','a school reunion','a missing house key','a forgotten promise','a mysterious package','an unexpected inheritance of something worthless','a canceled trip','a competition between friends','a parking space argument','a stranger returning a favor']
+          BACKUPS=[
+          ('My neighbor returned the wrong key','My neighbor asked to borrow my spare key while I was away. When I got home, he handed it back in an envelope. The key looked different. I asked what happened, and he admitted he had mixed it up with his own. Then he showed me a photo of the envelope he gave his landlord. That was my actual key. We spent the next hour calling the landlord, who finally answered from another city. The funniest part? My neighbor had been locked out of his own apartment the entire day. Neither of us is keeping unlabeled keys again.'),
+          ('The wedding guest who saved the day','At my cousin’s wedding, someone had put two guests at the same seat. One was a quiet elderly man and the other was a teenager who barely knew anyone. They decided to share the table instead of arguing. Halfway through dinner, the photographer realized he had forgotten a spare battery. The teenager offered to help, and the elderly man pulled a camera out of his bag. They ended up taking photos together all night. When the couple saw the pictures, they loved those more than the official ones. The seating mistake accidentally created the best wedding gift.'),
+          ('I opened someone else’s birthday card','My roommate left a birthday card on the kitchen counter with my name on it. I opened it and found a note thanking me for twenty years of friendship. We had only known each other for six months. I assumed it was a joke until he walked in holding a second card. His childhood friend had the exact same name as me. We laughed, swapped cards, and I went back to my room. The next morning, there was a new card on the counter. It said six months down, nineteen and a half years to go.'),
+          ('The coffee order that changed my day','Every morning, I ordered the same coffee before work. One day, the cashier handed me a cup with a message saying good luck with the interview. I was not going to an interview. I told her she had the wrong person, and she looked horrified. The actual customer had already left with my coffee. I offered to take the note to the office next door, where I knew they were hiring. I found the customer sitting outside, convinced he had missed his interview. Turns out the appointment was an hour later. He got the job, and now he buys my coffee every Friday.'),
+          ('The box I almost threw away','I ordered a cheap desk lamp online and received a box full of handwritten recipe cards instead. The shop owner apologized and asked if I could return them. She said they belonged to her grandmother and had been packed by mistake. I sent the box back and forgot about it. A week later my lamp arrived with a fresh batch of cookies and one photocopied recipe. I tried it, failed terribly, and sent her a photo. She sent me three tips. A month later, the lamp was still unopened, but I had finally learned how to bake.'),
+          ('My coworker took credit for my idea','I suggested a new way to organize our stockroom, and my coworker presented it to the manager as his own. I was furious, but I stayed quiet. The manager loved it and asked him to explain how it worked. He had no idea. Instead of exposing him, I offered to demonstrate. Afterward, he admitted that he had been trying too hard to impress the manager. We agreed to work on the project together, and he corrected the record himself at the next meeting. I still think he owed me an apology, but watching him try to explain those labels was almost enough.'),
+          ('The suitcase with a strange note','I picked up my suitcase at the station and found a note inside saying please water the plant. There was no plant, just a pile of sweaters that were definitely not mine. I called the station and discovered another passenger had taken my identical suitcase. We arranged to meet at a cafe. When we arrived, both of us were carrying the same bright orange luggage tag. The tags came free with the same travel bag. We swapped cases, and he explained the note was meant for his sister. I now travel with the ugliest luggage sticker I can find.'),
+          ('My landlord sent a confusing message','My landlord texted me asking why there was a horse in the kitchen. I lived alone in a tiny upstairs apartment. I sent him a photo of my empty kitchen, and he replied with a picture of a real horse standing next to a fridge. He had accidentally texted me instead of his brother, who lived on a farm. I asked why there was a horse in his brother’s kitchen. Apparently, someone had left the back door open. The horse walked out on its own. My landlord still starts every rent reminder with a horse emoji.'),
+          ('The library note','I found a note inside a library book that said, if you reach page one hundred, look behind the back cover. I checked and found another note with a drawing of a tiny dragon. It was signed by someone named Sam. I added my own drawing beside it and returned the book. Three weeks later, I borrowed it again. There were four more dragons, all drawn by different people. The librarian noticed the collection and started a community sketchbook so we would stop putting paper inside the books. That sketchbook is now almost full.'),
+          ('The interview I nearly missed','I arrived at a job interview wearing a suit and carrying three copies of my resume. The receptionist looked confused and asked if I had come for the cake tasting. I had entered the wrong building. The actual office was across the street. As I turned to leave, a woman asked whether I could help move a table. I helped for a minute, then rushed to my interview. My interviewer walked in carrying a cake box. She had been the woman moving the table. Apparently, I had accidentally helped organize the office birthday party before I even applied for the job.')]
 
-          def get(url):
-              req=urllib.request.Request(url,headers={'User-Agent':os.environ.get('WIKI_USER_AGENT',UA),'Accept':'application/json'})
-              with urllib.request.urlopen(req,timeout=12) as r:return json.load(r)
-
-          def wiki(params):
-              return get('https://en.wikipedia.org/w/api.php?'+urllib.parse.urlencode(dict(params,format='json',formatversion=2)))
-
-          def choose(n,offline=False):
-              out=[]
-              if not offline:
+          def story_for(theme, seed, fallback):
+              if os.getenv('USE_AI')=='1':
                   try:
-                      ranked=[]
-                      for offset in (1,2,3):
-                          date=dt.datetime.now(dt.timezone.utc).date()-dt.timedelta(days=offset)
-                          try:
-                              ranked=get('https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/'+date.strftime('%Y/%m/%d'))['items'][0]['articles'];break
-                          except Exception as e: print('Trend source:',e,flush=True)
-                      names=[r['article'].replace('_',' ') for r in ranked[:300] if ':' not in r['article'] and not BLOCK.search(r['article']) and r['article'] not in ('Main_Page','Special:Search')]
-                      for i in range(0,len(names),10):
-                          if len(out)>=n:break
-                          pages=wiki({'action':'query','prop':'categories|extracts|info|pageprops','titles':'|'.join(names[i:i+10]),'cllimit':'max','clshow':'!hidden','exintro':1,'explaintext':1,'exlimit':'max','inprop':'url','ppprop':'disambiguation'})['query']['pages']
-                          order={name:j for j,name in enumerate(names)}
-                          for p in sorted(pages,key=lambda p:order.get(p.get('title'),9999)):
-                              t=p.get('title',''); e=p.get('extract',''); cats=' '.join(c['title'] for c in p.get('categories',[]));
-                              if not t or len(t)>65 or 'disambiguation' in p.get('pageprops',{}) or not SAFE_CATS.search(cats) or BLOCK.search(t+' '+e+' '+cats):continue
-                              e=re.sub(r'\s+',' ',e).strip(); sentences=re.split(r'(?<=[.!?])\s+(?=[A-Z0-9])',e)
-                              chosen=[]
-                              for s in sentences:
-                                  if len(s.split())<6 or len(s.split())>40:continue
-                                  if len((' '.join(chosen+[s])).split())>75:break
-                                  chosen.append(s)
-                                  if len(' '.join(chosen).split())>=45:break
-                              if len(' '.join(chosen).split())<27:continue
-                              out.append((t,' '.join(chosen),p.get('fullurl','https://en.wikipedia.org/wiki/'+urllib.parse.quote(t.replace(' ','_'))),f'Wikipedia popularity {date}',True))
-                              if len(out)>=n:break
-                  except Exception as e:print('Live source unavailable; using backup:',e,flush=True)
-              rng=random.Random(dt.date.today().isoformat()); pool=BACKUP[:];rng.shuffle(pool)
-              for t,s,u in pool:
-                  if len(out)>=n:break
-                  if t.casefold() not in {x[0].casefold() for x in out}:out.append((t,s,u,'Evergreen backup (not a live trend)',False))
-              return out[:n]
+                      prompt=f'Write an ORIGINAL fictional first-person short story for an English YouTube Short. Premise: {theme}. Audience adults, no explicit sex, violence, hate or real people. Start with a striking specific hook, develop a believable conflict, then resolve with an unexpected earned twist. Conversational American English, 85 to 110 words, 6 to 9 complete sentences, no filler, no call to subscribe, no Reddit claims. Return JSON object with title (max 55 characters) and story (plain prose only).'
+                      body=json.dumps({'model':'qwen2.5:1.5b','prompt':prompt,'format':'json','stream':False,'options':{'temperature':0.85,'seed':seed%2147483647,'num_predict':400}}).encode()
+                      with urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:11434/api/generate',data=body,headers={'Content-Type':'application/json'}),timeout=100) as res:
+                          obj=json.loads(json.load(res)['response'])
+                      title, story=obj['title'].strip(),obj['story'].strip()
+                      story=' '.join(story.split())
+                      if 65<=len(story.split())<=130 and 8<=len(title)<=80 and not re.search(r'\b(?:rape|suicide|murder|porn|nazi|fuck|shit)\b',story,re.I): return title,story,'local AI'
+                  except Exception as e: print('AI fallback:',e,flush=True)
+              return (*BACKUPS[fallback%len(BACKUPS)],'curated fallback')
 
-          def cmd(*args):subprocess.run([str(x) for x in args],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
-          def font(size,bold=False):return ImageFont.truetype(BOLD if bold else FONT,size)
-          def wrap(draw,txt,f,width):
-              lines=[];line=''
-              for word in txt.split():
-                  trial=(line+' '+word).strip()
-                  if draw.textlength(trial,font=f)>width and line:lines.append(line);line=word
-                  else:line=trial
-              return lines+[line] if line else lines
+          def ff(*args): subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
+          def duration(path): return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(path)],text=True))
 
-          def centered(draw,txt,y,size,width,color,bold=False):
-              while size>22:
-                  f=font(size,bold);lines=wrap(draw,txt,f,width)
-                  if len(lines)<=5 and all(draw.textlength(line,font=f)<=width for line in lines):break
-                  size-=2
-              for line in lines:
-                  draw.text((W/2,y),line,font=f,fill=color,anchor='mt');y+=int(size*1.27)
-              return y
-
-          def panel(path,title,caption,part,total,seed,source,trend):
-              r=random.Random(seed); colors=[((9,25,45),(21,135,153)),((30,14,55),(153,70,191)),((9,36,33),(27,157,115)),((38,21,18),(215,99,54))];base,accent=colors[seed%len(colors)]
-              im=Image.new('RGB',(W,H));d=ImageDraw.Draw(im)
-              for y in range(H):
-                  k=y/H; c=tuple(int(a*(1-k*.65)+b*k*.25) for a,b in zip(base,accent));d.line((0,y,W,y),fill=c)
-              for j in range(18):
-                  x=r.randint(-100,W+100);y=r.randint(0,H);rad=r.randint(25,180);c=tuple(int(a*.72+b*.28) for a,b in zip(base,accent));d.ellipse((x-rad,y-rad,x+rad,y+rad),outline=c,width=2)
-              d.rounded_rectangle((52,86,332,136),radius=25,fill=accent);d.text((192,111),'DAILY DISCOVERY',font=font(20,True),fill='white',anchor='mm')
-              d.text((668,112),f'{part:02}/{total:02}',font=font(23,True),fill='white',anchor='rm')
-              centered(d,title,204,68,600,'#ffffff',True)
-              # Abstract topic-neutral motion graphic
-              cx,cy=360,493
-              for j in range(4):
-                  rad=105+j*23;d.arc((cx-rad,cy-rad,cx+rad,cy+rad),part*34+j*65,part*34+j*65+235,fill=accent,width=5)
-              d.text((cx,cy),str(part),font=font(115,True),fill='#ffffff',anchor='mm')
-              d.rounded_rectangle((52,716,668,1030),radius=30,fill=(8,15,29),outline=accent,width=3)
-              centered(d,caption,751,46,550,'#ffffff',True)
-              d.rounded_rectangle((55,1082,665,1094),radius=6,fill=(55,67,82));d.rounded_rectangle((55,1082,55+int(610*part/total),1094),radius=6,fill=accent)
-              d.text((W/2,1135),'POPULAR TOPIC' if trend else 'SCIENCE & NATURE',font=font(20,True),fill='#d5e5f1',anchor='mt')
-              d.text((W/2,1170),source,font=font(17),fill='#d5e5f1',anchor='mt')
-              im.save(path)
-
-          def chunks(text,limit=11):
-              words=text.split();out=[]
+          def phrases(sentence):
+              words=sentence.split(); out=[]
               while words:
-                  end=min(limit,len(words));
-                  for j in range(end-1,max(3,end-4),-1):
-                      if words[j].endswith(('.',',','?','!',';')):end=j+1;break
-                  out.append(' '.join(words[:end]));words=words[end:]
+                  n=min(5,len(words));
+                  if len(words)==6: n=3
+                  out.append(' '.join(words[:n])); words=words[n:]
               return out
 
-          def speak(text,path):
-              exe=shutil.which('espeak-ng') or shutil.which('espeak')
-              if not exe:raise RuntimeError('Install espeak-ng first')
-              cmd(exe,'-v','en-us','-s','158','-w',path,text)
+          def voice_track(story, work, demo):
+              sents=re.split(r'(?<=[.!?])\s+',story)
+              if not demo:
+                  from piper import PiperVoice
+                  voice=PiperVoice.load(str(ROOT/'en_US-ljspeech-medium.onnx'))
+              timeline=[]; tracks=[]; t=0
+              for i,sent in enumerate(sents):
+                  f=work/f'v{i}.wav'
+                  if demo: subprocess.run(['espeak','-s','165','-w',str(f),sent],check=True)
+                  else:
+                      with wave.open(str(f),'wb') as wf: voice.synthesize_wav(sent,wf)
+                  # Keep sentence prosody. Phrase timestamps estimated by character proportions within measured sentence.
+                  d=duration(f); parts=phrases(sent); weights=[max(1,len(re.sub(r'[^a-zA-Z0-9]','',p))) for p in parts]; total=sum(weights)
+                  start=t
+                  for p,weight in zip(parts,weights):
+                      end=start+d*weight/total; timeline.append((start,end,p)); start=end
+                  tracks.append(f); t+=d
+              merged=work/'voice.wav'
+              with wave.open(str(tracks[0]),'rb') as first: params=first.getparams()
+              with wave.open(str(merged),'wb') as out:
+                  out.setparams(params)
+                  for f in tracks:
+                      with wave.open(str(f),'rb') as inp:
+                          assert inp.getparams()[:3]==params[:3]
+                          out.writeframes(inp.readframes(inp.getnframes()))
+              return merged,timeline,t
 
-          def render(topic,folder,index,stamp):
-              t,s,url,origin,licensed=topic; slug=re.sub(r'[^a-z0-9]+','-',t.lower()).strip('-')[:50] or 'topic'; stem=f'{index:02}-{slug}'
-              narration=[f'What makes {t} so interesting?']+chunks(s)+['Explore something new every day.']
-              source='Wikipedia contributors / CC BY-SA 4.0' if licensed else 'Sources in the video description'
-              with tempfile.TemporaryDirectory() as tmp:
-                  p=Path(tmp); segments=[]
-                  for i,part in enumerate(narration,1):
-                      png=p/f'{i}.png';wav=p/f'{i}.wav';mp4=p/f'{i}.mp4';panel(png,t,part,i,len(narration),index*31+i,source,licensed);speak(part,wav)
-                      with wave.open(str(wav)) as f:dur=f.getnframes()/f.getframerate()
-                      duration=max(1.4,dur+0.16);frames=math.ceil(duration*25)
-                      vf=f"scale=1440:2560,zoompan=z='min(1.035,1+on*0.00024)':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=720x1280:fps=25,format=yuv420p"
-                      cmd('ffmpeg','-y','-hide_banner','-loglevel','error','-i',png,'-i',wav,'-vf',vf,'-af','apad','-t',f'{frames/25:.3f}','-c:v','libx264','-preset','ultrafast','-crf','25','-threads','2','-c:a','aac','-ar','44100','-ac','1','-b:a','96k',mp4);segments.append(mp4)
-                  concat=p/'concat.txt';concat.write_text('\n'.join(f"file '{x.name}'" for x in segments));cmd('ffmpeg','-y','-hide_banner','-loglevel','error','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',folder/f'{stem}.mp4')
-              desc=f'{t}: a quick discovery.\n\n#Shorts #DidYouKnow #LearnSomethingNew\n\nSource: {url}\nTopic selection: {origin}\n'
-              if licensed:desc+='Text adapted from Wikipedia contributors (selected excerpts and added introduction/outro). CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/ . This adaptation is offered under CC BY-SA 4.0.\n'
-              desc+='Computer-generated narration and original abstract graphics. Verify the facts before publishing.\n'
-              (folder/f'{stem}.txt').write_text(desc+'\nNarration:\n'+' '.join(narration)+'\n',encoding='utf-8')
-              print('Created',stem,flush=True);return {'title':t,'file':stem+'.mp4','source':url,'selection':origin}
+          def ass_time(t):
+              n=round(t*100); h,n=divmod(n,360000); m,n=divmod(n,6000); s,n=divmod(n,100);return f'{h}:{m:02}:{s:02}.{n:02}'
+          def safe(s): return s.replace('\\','').replace('{','').replace('}','').replace('\n',' ')
+
+          def write_ass(path,timeline,full):
+              head='''[Script Info]
+          ScriptType: v4.00+
+          PlayResX: 1080
+          PlayResY: 1920
+          WrapStyle: 2
+          ScaledBorderAndShadow: yes
+          [V4+ Styles]
+          Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+          Style: Caption,DejaVu Sans,80,&H00FFFFFF,&H0000D7FF,&H00141114,&H70000000,-1,0,0,0,100,100,0,0,1,8,3,5,95,145,0,1
+          Style: Tag,DejaVu Sans,35,&H00FFFFFF,&H00FFFFFF,&H00141114,&H70000000,-1,0,0,0,100,100,0,0,1,3,1,8,80,80,110,1
+          [Events]
+          Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+          '''
+              lines=[head,f'Dialogue: 0,0:00:00.00,{ass_time(full)},Tag,,0,0,0,,FICTIONAL STORY']
+              font=ImageFont.truetype(FONT,80)
+              for a,b,p in timeline:
+                  words=safe(p).upper().split(); rows=[]; cur=''
+                  for w in words:
+                      candidate=(cur+' '+w).strip()
+                      if font.getlength(candidate)>790 and cur: rows.append(cur);cur=w
+                      else: cur=candidate
+                  if cur:rows.append(cur)
+                  text=r'\N'.join(rows)
+                  lines.append(f'Dialogue: 1,{ass_time(a)},{ass_time(b)},Caption,,0,0,0,,{{\\pos(510,890)\\fad(45,45)}}{text}')
+              path.write_text('\n'.join(lines)+'\n')
+
+          # A procedurally played 3D voxel parkour course: original geometry, first-person runner,
+          # automatically jumps from each platform to the next. No external footage required.
+          GW,GH=720,1280
+
+          def generate_gameplay(dst, secs, seed):
+              rng=random.Random(seed); palette=[((71,175,110),(48,116,83),(42,96,77)),((241,177,91),(175,112,58),(142,91,49)),((99,176,223),(65,119,180),(51,87,142)),((196,135,215),(135,83,177),(108,65,145))]
+              colors=palette[seed%len(palette)]; speed=8.8; spacing=6.; count=int(secs*speed/spacing)+15
+              nodes=[(0.,0.,0.)]
+              for i in range(1,count):
+                  x,y,z=nodes[-1]; nodes.append((max(-3.6,min(3.6,x+rng.choice([-1.15,-.6,0,.6,1.15]))),max(-.45,min(.8,y+rng.choice([-.25,0,0,.25]))),i*spacing))
+              widths=[rng.choice([2.7,3.0,3.3]) for _ in nodes]; depths=[rng.choice([3.5,3.8,4.0]) for _ in nodes]
+              sky=Image.new('RGB',(GW,GH)); sd=ImageDraw.Draw(sky)
+              for y in range(GH):
+                  k=y/GH; sd.line((0,y,GW,y),fill=(int(63+107*k),int(143+76*k),int(205+42*k)))
+              clouds=[(rng.uniform(-30,30),rng.uniform(6,12),rng.uniform(10,count*spacing+45),rng.uniform(2,5)) for _ in range(count*2)]
+              proc=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{GW}x{GH}','-r',str(FPS),'-i','-','-an','-c:v','libx264','-preset','ultrafast','-crf','18','-pix_fmt','yuv420p',str(dst)],stdin=subprocess.PIPE)
+              try:
+                  for frame in range(math.ceil(secs*FPS)):
+                      z=frame/FPS*speed; i=min(int(z/spacing),len(nodes)-2); u=(z-i*spacing)/spacing
+                      a,b=nodes[i],nodes[i+1]; smooth=u*u*(3-2*u); x=a[0]+(b[0]-a[0])*smooth; jump=max(0,math.sin(math.pi*max(0,min(1,(u-.13)/.74))))*1.05 if .13<u<.87 else 0
+                      y=a[1]+(b[1]-a[1])*smooth+1.65+jump
+                      yaw=(b[0]-a[0])*.09*math.sin(math.pi*u); pitch=.12; f=640
+                      def project(p):
+                          dx,dy,dz=p[0]-x,p[1]-y,p[2]-z
+                          xx=dx*math.cos(yaw)-dz*math.sin(yaw); zz=dz*math.cos(yaw)+dx*math.sin(yaw)
+                          yy=dy*math.cos(pitch)+zz*math.sin(pitch); zz=zz*math.cos(pitch)-dy*math.sin(pitch)
+                          if zz<=.13:return None
+                          return (GW/2+f*xx/zz,GH*.43-f*yy/zz)
+                      im=sky.copy(); d=ImageDraw.Draw(im)
+                      # distant clouds and floating decorative islands
+                      for cx,cy,cz,cw in clouds:
+                          if 12<cz-z<62:
+                              p=project((cx,cy,cz))
+                              if p:
+                                  rr=min(100,f*cw/(cz-z)); px,py=p
+                                  for dx,dy,scale in [(-.5,0,.55),(0,-.17,.8),(.55,.05,.58)]:
+                                      r=rr*scale; d.ellipse((px+dx*rr-r,py+dy*rr-r*.38,px+dx*rr+r,py+dy*rr+r*.38),fill=(224,243,249))
+                      # Clip world polygons against camera near plane (world z conservative).
+                      def poly(points,col):
+                          clipped=[]; near=z+.24
+                          for q,r in zip(points,points[1:]+points[:1]):
+                              iq=q[2]>=near; ir=r[2]>=near
+                              if iq:clipped.append(q)
+                              if iq!=ir:
+                                  k=(near-q[2])/(r[2]-q[2]);clipped.append(tuple(q[j]+(r[j]-q[j])*k for j in range(3)))
+                          p=[project(q) for q in clipped]; p=[(max(-10000,min(10000,px)),max(-10000,min(10000,py))) for px,py in p if px is not None] if all(q is not None for q in p) else []
+                          if len(p)>=3:d.polygon(p,fill=col)
+                      for j in range(min(len(nodes)-1,i+10),max(-1,i-2),-1):
+                          cx,cy,cz=nodes[j]; hw=widths[j]/2; hd=depths[j]/2; l,r=cx-hw,cx+hw; n,far=cz-hd,cz+hd; bottom=cy-.72
+                          top,side,front=colors if j%5 else palette[(seed+1)%len(palette)]
+                          poly([(l,cy,n),(r,cy,n),(r,bottom,n),(l,bottom,n)],front)
+                          side_x=l if x<cx else r
+                          poly([(side_x,cy,n),(side_x,cy,far),(side_x,bottom,far),(side_x,bottom,n)],side)
+                          poly([(l,cy,n),(r,cy,n),(r,cy,far),(l,cy,far)],top)
+                          # Tile seams and alternating top tiles, slightly above the top plane.
+                          for tx in range(3):
+                              for tz in range(4):
+                                  x0=l+(r-l)*tx/3+.025;x1=l+(r-l)*(tx+1)/3-.025;z0=n+(far-n)*tz/4+.025;z1=n+(far-n)*(tz+1)/4-.025
+                                  shade=8 if (tx+tz+j)%2 else -7; c=tuple(max(0,min(255,k+shade)) for k in top)
+                                  poly([(x0,cy+.004,z0),(x1,cy+.004,z0),(x1,cy+.004,z1),(x0,cy+.004,z1)],c)
+                          # bright landing chevron on platform
+                          poly([(cx-.34,cy+.01,cz-.5),(cx,cy+.01,cz+.05),(cx+.34,cy+.01,cz-.5),(cx+.19,cy+.01,cz-.5),(cx,cy+.01,cz-.2),(cx-.19,cy+.01,cz-.5)],(246,236,168))
+                      # small crosshair, first-person runner hand
+                      d.line((GW/2-7,GH*.43,GW/2+7,GH*.43),fill=(245,248,250),width=2);d.line((GW/2,GH*.43-7,GW/2,GH*.43+7),fill=(245,248,250),width=2)
+                      bob=math.sin(frame/FPS*9)*15-jump*35
+                      d.polygon([(GW-190,GH+20),(GW-232,GH-130+bob),(GW-140,GH-236+bob),(GW-50,GH-207+bob),(GW+12,GH-70+bob),(GW+12,GH+20)],fill=(38,68,103))
+                      d.polygon([(GW-232,GH-130+bob),(GW-140,GH-236+bob),(GW-50,GH-207+bob),(GW-128,GH-114+bob)],fill=(225,171,122))
+                      d.polygon([(GW-140,GH-236+bob),(GW-50,GH-207+bob),(GW-22,GH-166+bob),(GW-110,GH-190+bob)],fill=(246,197,148))
+                      proc.stdin.write(im.tobytes())
+              finally:
+                  proc.stdin.close(); rc=proc.wait()
+                  if rc:raise RuntimeError('Gameplay encoding failed')
+
+          def make_one(index, title,story, origin, seed, demo):
+              work=TMP/f'{index:02}';work.mkdir(exist_ok=True)
+              wav,timeline,secs=voice_track(story,work,demo)
+              ass=work/'captions.ass';write_ass(ass,timeline,secs)
+              own=sorted(p for p in (ROOT/'gameplay').glob('*') if p.suffix.lower() in ('.mp4','.mov','.webm','.mkv'))
+              credit='Original procedurally generated voxel parkour (AutoClips).'
+              if own:
+                  bg=own[seed%len(own)]; credit='Gameplay: creator-supplied recording. Confirm rights before publishing.'
+                  start=random.Random(seed).uniform(0,max(0,duration(bg)-secs))
+                  video_args=['-stream_loop','-1','-ss',str(start),'-i',bg]
+              else:
+                  bg=work/'parkour.mp4';generate_gameplay(bg,secs+.2,seed);video_args=['-i',bg]
+              slug=re.sub('[^a-z0-9]+','-',title.lower()).strip('-')[:60] or 'story'
+              target=OUT/f'{index:02}-{slug}.mp4'
+              vf=f'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,ass={ass.as_posix()}'
+              ff(*video_args,'-i',wav,'-map','0:v:0','-map','1:a:0','-vf',vf,'-af','loudnorm=I=-16:TP=-1.5:LRA=7','-t',f'{secs:.3f}','-c:v','libx264','-preset','veryfast','-crf','21','-threads','4','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',target)
+              target.with_suffix('.txt').write_text(f'{title}\n\nOriginal fictional story, narrated with a synthetic voice.\n{credit}\n#shorts #storytime #parkour\n\nSCRIPT:\n{story}\n\nStory source: {origin}\n',encoding='utf-8')
+              print(f'Created {target.name}: {secs:.1f}s ({origin})',flush=True)
+              return target
 
           def main():
-              ap=argparse.ArgumentParser();ap.add_argument('--count',type=int,default=5,choices=range(1,11));ap.add_argument('--offline',action='store_true');ap.add_argument('--output',default='output');args=ap.parse_args()
-              stamp=dt.date.today().isoformat();folder=Path(args.output);folder.mkdir(parents=True,exist_ok=True)
-              results=[]
-              for i,topic in enumerate(choose(args.count,args.offline),1):results.append(render(topic,folder,i,stamp))
-              (folder/'manifest.json').write_text(json.dumps({'date':stamp,'clips':results},indent=2,ensure_ascii=False),encoding='utf-8')
+              ap=argparse.ArgumentParser();ap.add_argument('--count',type=int,default=5);ap.add_argument('--demo',action='store_true');args=ap.parse_args()
+              day=datetime.date.today().toordinal(); run=os.getenv('GITHUB_RUN_ID','local'); seed=int(hashlib.sha256(f'{day}-{run}'.encode()).hexdigest()[:12],16); themes=random.Random(seed).sample(THEMES,args.count)
+              for i,theme in enumerate(themes,1):
+                  title,story,origin=story_for(theme,seed+i,(day*5+i-1)%len(BACKUPS))
+                  if args.demo: title,story=BACKUPS[0];origin='curated demo (temporary eSpeak voice)'
+                  make_one(i,title,story,origin,seed+i,args.demo)
           if __name__=='__main__':main()
           PYTHON_CODE
-          python generate.py --count 5 --output output
-      - name: Save finished videos
-        if: always()
+          python autoclip2.py --count "$CLIP_COUNT"
+      - name: Save finished MP4 files and scripts
         uses: actions/upload-artifact@v4
         with:
-          name: daily-shorts-${{ github.run_id }}
-          path: output/
-          retention-days: 3
+          name: gameplay-shorts-${{ github.run_id }}
+          path: shorts/
           if-no-files-found: error
+          retention-days: 7
