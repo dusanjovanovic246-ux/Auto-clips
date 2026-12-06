@@ -1,0 +1,185 @@
+name: Daily Shorts - 5 videos
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *'
+      timezone: 'Europe/Belgrade'
+permissions:
+  contents: read
+concurrency:
+  group: daily-shorts
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install free tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core
+          python -m pip install 'Pillow>=10,<13'
+      - name: Generate five clips
+        env:
+          WIKI_USER_AGENT: DailyShortsGenerator/1.0 (https://github.com/${{ github.repository }})
+        run: |
+          cat > generate.py <<'PYTHON_CODE'
+          import argparse, datetime as dt, json, math, os, random, re, shutil, subprocess, tempfile, textwrap, urllib.parse, urllib.request, wave
+          from pathlib import Path
+          from PIL import Image, ImageDraw, ImageFont
+
+          W,H=720,1280
+          FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+          BOLD='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+          UA='DailyShortsGenerator/1.0 (educational video creator; https://github.com)'
+          BACKUP=[
+          ('The Moon', 'The Moon is moving away from Earth by roughly four centimeters per year. Scientists measure the distance using laser pulses reflected by instruments on the lunar surface. The Moon also helps drive ocean tides through its gravitational pull.', 'https://science.nasa.gov/moon/'),
+          ('Octopuses', 'An octopus has three hearts. Two pump blood toward its gills, while the third circulates blood around the body. Its blood uses a copper-containing protein called hemocyanin to carry oxygen.', 'https://ocean.si.edu/ocean-life/invertebrates/octopuses'),
+          ('Venus', 'Venus rotates so slowly that one rotation takes longer than one orbit around the Sun. It also rotates in the opposite direction to most planets. Its thick atmosphere traps heat, making its surface hotter than Mercury.', 'https://science.nasa.gov/venus/'),
+          ('Saturn', 'Saturn has rings made mostly of ice particles, with some rock and dust. The particles range from tiny grains to much larger chunks. Saturn is also the second-largest planet in our solar system.', 'https://science.nasa.gov/saturn/'),
+          ('The blue whale', 'The blue whale is the largest animal known to have lived on Earth. It feeds primarily on tiny animals called krill. Blue whales can communicate using low-frequency sounds that travel through the ocean.', 'https://www.fisheries.noaa.gov/species/blue-whale'),
+          ('Mars', 'Mars is home to Olympus Mons, the largest known volcano in our solar system. The reddish color of the planet comes from iron oxides in its surface materials. Mars has two small moons named Phobos and Deimos.', 'https://science.nasa.gov/mars/'),
+          ('Jupiter', 'Jupiter is the largest planet in the solar system. Its Great Red Spot is a giant storm that has been observed for a very long time. The planet has no solid surface like the one we walk on.', 'https://science.nasa.gov/jupiter/'),
+          ('Neptune', 'Neptune is the most distant major planet from the Sun. Its atmosphere contains methane, which absorbs red light. It is known for powerful winds and takes about 165 Earth years to orbit the Sun.', 'https://science.nasa.gov/neptune/'),
+          ('Mercury', 'Mercury is the closest planet to the Sun. It takes only about 88 Earth days to complete an orbit. Unlike Earth, it has almost no atmosphere to trap heat and redistribute it around the planet.', 'https://science.nasa.gov/mercury/'),
+          ('Uranus', 'Uranus rotates on its side compared with most planets. A single orbit takes about 84 Earth years. Its atmosphere contains methane, and the planet has a system of faint rings.', 'https://science.nasa.gov/uranus/'),
+          ]
+          SAFE_CATS=re.compile(r'astronom|planet|mammal|bird|animal|insect|volcan|geolog|ocean|mathemat|physics|chemistry|computing|software|programming|architecture|botan|plant|fungi|engineering|spacecraft|space telescope',re.I)
+          BLOCK=re.compile(r'attack|shooting|massacre|murder|suicide|terror|warfare|weapon|assault|bomb|genocide|sexual|porn|drug|disease|syndrome|election|politic|death|killed|fatal|disaster|crime|extremis|\bwar\b|\bsex\b',re.I)
+
+          def get(url):
+              req=urllib.request.Request(url,headers={'User-Agent':os.environ.get('WIKI_USER_AGENT',UA),'Accept':'application/json'})
+              with urllib.request.urlopen(req,timeout=12) as r:return json.load(r)
+
+          def wiki(params):
+              return get('https://en.wikipedia.org/w/api.php?'+urllib.parse.urlencode(dict(params,format='json',formatversion=2)))
+
+          def choose(n,offline=False):
+              out=[]
+              if not offline:
+                  try:
+                      ranked=[]
+                      for offset in (1,2,3):
+                          date=dt.datetime.now(dt.timezone.utc).date()-dt.timedelta(days=offset)
+                          try:
+                              ranked=get('https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/'+date.strftime('%Y/%m/%d'))['items'][0]['articles'];break
+                          except Exception as e: print('Trend source:',e,flush=True)
+                      names=[r['article'].replace('_',' ') for r in ranked[:300] if ':' not in r['article'] and not BLOCK.search(r['article']) and r['article'] not in ('Main_Page','Special:Search')]
+                      for i in range(0,len(names),10):
+                          if len(out)>=n:break
+                          pages=wiki({'action':'query','prop':'categories|extracts|info|pageprops','titles':'|'.join(names[i:i+10]),'cllimit':'max','clshow':'!hidden','exintro':1,'explaintext':1,'exlimit':'max','inprop':'url','ppprop':'disambiguation'})['query']['pages']
+                          order={name:j for j,name in enumerate(names)}
+                          for p in sorted(pages,key=lambda p:order.get(p.get('title'),9999)):
+                              t=p.get('title',''); e=p.get('extract',''); cats=' '.join(c['title'] for c in p.get('categories',[]));
+                              if not t or len(t)>65 or 'disambiguation' in p.get('pageprops',{}) or not SAFE_CATS.search(cats) or BLOCK.search(t+' '+e+' '+cats):continue
+                              e=re.sub(r'\s+',' ',e).strip(); sentences=re.split(r'(?<=[.!?])\s+(?=[A-Z0-9])',e)
+                              chosen=[]
+                              for s in sentences:
+                                  if len(s.split())<6 or len(s.split())>40:continue
+                                  if len((' '.join(chosen+[s])).split())>75:break
+                                  chosen.append(s)
+                                  if len(' '.join(chosen).split())>=45:break
+                              if len(' '.join(chosen).split())<27:continue
+                              out.append((t,' '.join(chosen),p.get('fullurl','https://en.wikipedia.org/wiki/'+urllib.parse.quote(t.replace(' ','_'))),f'Wikipedia popularity {date}',True))
+                              if len(out)>=n:break
+                  except Exception as e:print('Live source unavailable; using backup:',e,flush=True)
+              rng=random.Random(dt.date.today().isoformat()); pool=BACKUP[:];rng.shuffle(pool)
+              for t,s,u in pool:
+                  if len(out)>=n:break
+                  if t.casefold() not in {x[0].casefold() for x in out}:out.append((t,s,u,'Evergreen backup (not a live trend)',False))
+              return out[:n]
+
+          def cmd(*args):subprocess.run([str(x) for x in args],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+          def font(size,bold=False):return ImageFont.truetype(BOLD if bold else FONT,size)
+          def wrap(draw,txt,f,width):
+              lines=[];line=''
+              for word in txt.split():
+                  trial=(line+' '+word).strip()
+                  if draw.textlength(trial,font=f)>width and line:lines.append(line);line=word
+                  else:line=trial
+              return lines+[line] if line else lines
+
+          def centered(draw,txt,y,size,width,color,bold=False):
+              while size>22:
+                  f=font(size,bold);lines=wrap(draw,txt,f,width)
+                  if len(lines)<=5 and all(draw.textlength(line,font=f)<=width for line in lines):break
+                  size-=2
+              for line in lines:
+                  draw.text((W/2,y),line,font=f,fill=color,anchor='mt');y+=int(size*1.27)
+              return y
+
+          def panel(path,title,caption,part,total,seed,source,trend):
+              r=random.Random(seed); colors=[((9,25,45),(21,135,153)),((30,14,55),(153,70,191)),((9,36,33),(27,157,115)),((38,21,18),(215,99,54))];base,accent=colors[seed%len(colors)]
+              im=Image.new('RGB',(W,H));d=ImageDraw.Draw(im)
+              for y in range(H):
+                  k=y/H; c=tuple(int(a*(1-k*.65)+b*k*.25) for a,b in zip(base,accent));d.line((0,y,W,y),fill=c)
+              for j in range(18):
+                  x=r.randint(-100,W+100);y=r.randint(0,H);rad=r.randint(25,180);c=tuple(int(a*.72+b*.28) for a,b in zip(base,accent));d.ellipse((x-rad,y-rad,x+rad,y+rad),outline=c,width=2)
+              d.rounded_rectangle((52,86,332,136),radius=25,fill=accent);d.text((192,111),'DAILY DISCOVERY',font=font(20,True),fill='white',anchor='mm')
+              d.text((668,112),f'{part:02}/{total:02}',font=font(23,True),fill='white',anchor='rm')
+              centered(d,title,204,68,600,'#ffffff',True)
+              # Abstract topic-neutral motion graphic
+              cx,cy=360,493
+              for j in range(4):
+                  rad=105+j*23;d.arc((cx-rad,cy-rad,cx+rad,cy+rad),part*34+j*65,part*34+j*65+235,fill=accent,width=5)
+              d.text((cx,cy),str(part),font=font(115,True),fill='#ffffff',anchor='mm')
+              d.rounded_rectangle((52,716,668,1030),radius=30,fill=(8,15,29),outline=accent,width=3)
+              centered(d,caption,751,46,550,'#ffffff',True)
+              d.rounded_rectangle((55,1082,665,1094),radius=6,fill=(55,67,82));d.rounded_rectangle((55,1082,55+int(610*part/total),1094),radius=6,fill=accent)
+              d.text((W/2,1135),'POPULAR TOPIC' if trend else 'SCIENCE & NATURE',font=font(20,True),fill='#d5e5f1',anchor='mt')
+              d.text((W/2,1170),source,font=font(17),fill='#d5e5f1',anchor='mt')
+              im.save(path)
+
+          def chunks(text,limit=11):
+              words=text.split();out=[]
+              while words:
+                  end=min(limit,len(words));
+                  for j in range(end-1,max(3,end-4),-1):
+                      if words[j].endswith(('.',',','?','!',';')):end=j+1;break
+                  out.append(' '.join(words[:end]));words=words[end:]
+              return out
+
+          def speak(text,path):
+              exe=shutil.which('espeak-ng') or shutil.which('espeak')
+              if not exe:raise RuntimeError('Install espeak-ng first')
+              cmd(exe,'-v','en-us','-s','158','-w',path,text)
+
+          def render(topic,folder,index,stamp):
+              t,s,url,origin,licensed=topic; slug=re.sub(r'[^a-z0-9]+','-',t.lower()).strip('-')[:50] or 'topic'; stem=f'{index:02}-{slug}'
+              narration=[f'What makes {t} so interesting?']+chunks(s)+['Explore something new every day.']
+              source='Wikipedia contributors / CC BY-SA 4.0' if licensed else 'Sources in the video description'
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=Path(tmp); segments=[]
+                  for i,part in enumerate(narration,1):
+                      png=p/f'{i}.png';wav=p/f'{i}.wav';mp4=p/f'{i}.mp4';panel(png,t,part,i,len(narration),index*31+i,source,licensed);speak(part,wav)
+                      with wave.open(str(wav)) as f:dur=f.getnframes()/f.getframerate()
+                      duration=max(1.4,dur+0.16);frames=math.ceil(duration*25)
+                      vf=f"scale=1440:2560,zoompan=z='min(1.035,1+on*0.00024)':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=720x1280:fps=25,format=yuv420p"
+                      cmd('ffmpeg','-y','-hide_banner','-loglevel','error','-i',png,'-i',wav,'-vf',vf,'-af','apad','-t',f'{frames/25:.3f}','-c:v','libx264','-preset','ultrafast','-crf','25','-threads','2','-c:a','aac','-ar','44100','-ac','1','-b:a','96k',mp4);segments.append(mp4)
+                  concat=p/'concat.txt';concat.write_text('\n'.join(f"file '{x.name}'" for x in segments));cmd('ffmpeg','-y','-hide_banner','-loglevel','error','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',folder/f'{stem}.mp4')
+              desc=f'{t}: a quick discovery.\n\n#Shorts #DidYouKnow #LearnSomethingNew\n\nSource: {url}\nTopic selection: {origin}\n'
+              if licensed:desc+='Text adapted from Wikipedia contributors (selected excerpts and added introduction/outro). CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/ . This adaptation is offered under CC BY-SA 4.0.\n'
+              desc+='Computer-generated narration and original abstract graphics. Verify the facts before publishing.\n'
+              (folder/f'{stem}.txt').write_text(desc+'\nNarration:\n'+' '.join(narration)+'\n',encoding='utf-8')
+              print('Created',stem,flush=True);return {'title':t,'file':stem+'.mp4','source':url,'selection':origin}
+
+          def main():
+              ap=argparse.ArgumentParser();ap.add_argument('--count',type=int,default=5,choices=range(1,11));ap.add_argument('--offline',action='store_true');ap.add_argument('--output',default='output');args=ap.parse_args()
+              stamp=dt.date.today().isoformat();folder=Path(args.output);folder.mkdir(parents=True,exist_ok=True)
+              results=[]
+              for i,topic in enumerate(choose(args.count,args.offline),1):results.append(render(topic,folder,i,stamp))
+              (folder/'manifest.json').write_text(json.dumps({'date':stamp,'clips':results},indent=2,ensure_ascii=False),encoding='utf-8')
+          if __name__=='__main__':main()
+          PYTHON_CODE
+          python generate.py --count 5 --output output
+      - name: Save finished videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-shorts-${{ github.run_id }}
+          path: output/
+          retention-days: 3
+          if-no-files-found: error
