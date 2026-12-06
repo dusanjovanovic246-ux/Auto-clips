@@ -1,4 +1,4 @@
-name: DJsmell 3.4 - Every 3 Hours
+name: DJsmell 3.5 - Every 3 Hours
 on:
   schedule:
     - cron: '17 */3 * * *'
@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       count:
-        description: 'Number of new reviews to render (up to available catalog entries)'
+        description: 'Number of reviews (always five)'
         type: choice
-        options: ['1', '5']
+        options: ['5']
         default: '5'
       voice:
         description: 'English voice'
@@ -36,7 +36,7 @@ jobs:
       - name: Select new perfumes
         id: select
         env:
-          CLIP_COUNT: ${{ inputs.count || '5' }}
+          CLIP_COUNT: "5"
         run: |
           cat > work34-catalog.json <<'CATALOG_JSON'
           [
@@ -320,10 +320,10 @@ jobs:
            if not re.fullmatch(r'[a-z0-9][a-z0-9-]*',h):raise ValueError('Invalid handle: '+h)
            if h in seen or h in handles:continue
            handles.add(h);selected.append(p)
-          selected=selected[:int(os.environ['CLIP_COUNT'])]
+          target=int(os.environ['CLIP_COUNT'])
           base.write_text(json.dumps(selected,ensure_ascii=False))
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'count={len(selected)}\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('New perfumes selected: '+str(len(selected))+'\n'+'\n'.join('- '+p['name'] for p in selected)+'\n')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'count={len(selected)}\ntarget={target}\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('New perfume candidates (target: 5): '+str(len(selected))+'\n'+'\n'.join('- '+p['name'] for p in selected)+'\n')
           if not selected:print('Catalog exhausted. Add researched entries to djsmell-catalog.json. No duplicates generated.')
           PYTHON_CODE
       - name: Install video renderer and voice
@@ -338,7 +338,7 @@ jobs:
         id: render
         if: steps.select.outputs.count != '0'
         env:
-          CLIP_COUNT: ${{ inputs.count || '5' }}
+          CLIP_COUNT: "5"
           TTS_VOICE: ${{ inputs.voice || 'am_michael' }}
         run: |
           cat > scent_files.py <<'PYTHON_CODE'
@@ -485,7 +485,10 @@ jobs:
            dest.with_suffix('.json').write_text(json.dumps({'title':p.get('brand','Lattafa')+' '+p['name']+' | Fragrance Guide','script':[s[2] for s in scenes],'brand_source':p.get('brand_source','https://www.lattafa-usa.com/products/'+p['handle']),'performance_source':p['review'],'visual_credits':credits,'voice':os.getenv('TTS_VOICE','am_michael'),'music':'Original synthesized ambient instrumental','publication':'Review all photo rights and attribution before publishing. Not a personal wear test. Captions approximate speech timing. #fragrance #perfume'},indent=2,ensure_ascii=False));print(dest,flush=True)
           if __name__=='__main__':
            completed=[];failures=[]
-           for i,p in enumerate(CAT,1):
+           target=int(os.environ['CLIP_COUNT'])
+           for p in CAT:
+            if len(completed)>=target:break
+            i=len(completed)+1
             try:
              render(p,i);completed.append(p['handle'])
             except Exception as e:
@@ -494,7 +497,7 @@ jobs:
               (OUT/f'{i:02}-{p["handle"]}{ext}').unlink(missing_ok=True)
            (ROOT/'work34-completed.json').write_text(json.dumps(completed))
            with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'completed={len(completed)}\n')
-           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(f'\nRendered: {len(completed)} / {len(CAT)}. Failed: {", ".join(failures) or "none"}\n')
+           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(f'\nRendered: {len(completed)} / {target}. Failed: {", ".join(failures) or "none"}\n')
           PYTHON_CODE
           python scent_files.py
       - uses: actions/upload-artifact@v4
@@ -523,5 +526,7 @@ jobs:
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Flag incomplete batch
-        if: steps.select.outputs.count != '0' && steps.render.outputs.completed != steps.select.outputs.count
-        run: exit 1
+        if: steps.select.outputs.count == '0' || steps.render.outputs.completed != steps.select.outputs.target
+        run: |
+          echo 'Fewer than five new reviews were rendered. Check the Render real photo reviews step and remaining catalog.'
+          exit 1
