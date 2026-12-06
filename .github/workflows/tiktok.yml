@@ -1,0 +1,81 @@
+name: DJsmell - TikTok connection test
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: djsmell-buffer-test
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download newest DJsmell video package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p videos
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --paginate --jq '.artifacts[] | select(.expired == false and (.name | startswith("djsmell-"))) | .id' | head -n 1)
+          test -n "$id" || { echo 'No DJsmell video package found. Run AutoClips first.'; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > videos.zip
+          unzip -q videos.zip -d videos
+      - name: Send one video to TikTok drafts in Buffer
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          python - <<'PY'
+          import base64, json, os, urllib.request, urllib.error
+          from pathlib import Path
+          key = os.environ.get('BUFFER_API_KEY')
+          if not key:
+              raise SystemExit('Missing BUFFER_API_KEY repository secret.')
+          def request(url, payload, headers):
+              req = urllib.request.Request(url, data=payload, headers={'Authorization':'Bearer '+key, **headers}, method='POST')
+              try:
+                  with urllib.request.urlopen(req, timeout=180) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  if e.code == 403:
+                      raise SystemExit('HTTP 403: check API key permissions, including assets:write for media uploads.') from None
+                  raise SystemExit(f'Buffer API HTTP {e.code}; check API permissions and video format.') from None
+          def gql(query, variables=None):
+              data = request('https://api.buffer.com', json.dumps({'query':query,'variables':variables or {}}).encode(), {'Content-Type':'application/json'})
+              if data.get('errors'):
+                  raise SystemExit('GraphQL: '+str(data['errors'][0].get('message','Unknown error')).replace(key,'[redacted]'))
+              return data['data']
+          orgs = gql('query { account { organizations { id name } } }')['account']['organizations']
+          matches = []
+          for org in orgs:
+              q = 'query { channels(input: {organizationId: '+json.dumps(org['id'])+'}) { id name displayName service isQueuePaused } }'
+              for ch in gql(q)['channels']:
+                  if ch['service'].lower() == 'tiktok' and any(str(ch.get(f) or '').lower().lstrip('@').strip() == 'djsmell' for f in ('name','displayName')):
+                      matches.append((org,ch))
+          if len(matches) != 1:
+              raise SystemExit('Expected exactly one TikTok channel named DJsmell. Check connected TikTok username in Buffer.')
+          org,ch = matches[0]
+          paths = sorted(Path('videos').rglob('*.mp4'))
+          if not paths:
+              raise SystemExit('No MP4 in downloaded package.')
+          p = paths[0]
+          if p.stat().st_size > 100 * 1024 * 1024:
+              raise SystemExit('Video too large for this test (100 MB maximum).')
+          title = p.stem
+          if p.with_suffix('.json').exists():
+              title = json.loads(p.with_suffix('.json').read_text()).get('title',title).split('|')[0].strip()
+          else:
+              raise SystemExit('Missing perfume metadata. Use a recent DJsmell package.')
+          def b64(x): return base64.b64encode(x.encode()).decode()
+          asset = request('https://uploads.buffer.com/uploads',p.read_bytes(),{'Tus-Resumable':'1.0.0','Content-Type':'application/offset+octet-stream','Upload-Length':str(p.stat().st_size),'Upload-Metadata':f'filename {b64(p.name)},organizationId {b64(org["id"])}'})
+          if asset.get('status') != 'ready' or not asset.get('id'):
+              raise SystemExit('Video upload not ready; no post created.')
+          query = '''mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }'''
+          inp = {'text':title+' #Perfume #Fragrance #PerfumeTok #FragranceTok #DJsmell','channelId':ch['id'],'schedulingType':'automatic','mode':'addToQueue','saveToDraft':True,'needsApproval':False,'aiAssisted':True,'metadata':{'tiktok':{'isAiGenerated':True}},'assets':[{'video':{'id':asset['id']}}]}
+          result = gql(query,{'input':inp})['createPost']
+          if not result.get('post'):
+              raise SystemExit('Buffer refused draft: '+str(result.get('message','Unknown error')).replace(key,'[redacted]'))
+          if result['post'].get('status','').lower() != 'draft':
+              raise SystemExit('Unexpected status. Check Buffer immediately.')
+          print('SUCCESS: one TikTok draft created in Buffer. Nothing scheduled for publication.')
+          PY
