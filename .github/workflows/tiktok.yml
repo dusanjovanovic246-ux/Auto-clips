@@ -1,81 +1,195 @@
-name: DJsmell - TikTok connection test
+name: DJsmell - TikTok Daily Top 5
 on:
+  schedule:
+    - cron: '37 7 * * *'
+      timezone: 'Europe/Belgrade'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Draft test (one video) or schedule up to five'
+        type: choice
+        options: ['draft', 'schedule']
+        default: 'draft'
 permissions:
   actions: read
   contents: read
 concurrency:
-  group: djsmell-buffer-test
+  group: djsmell-tiktok-daily
   cancel-in-progress: false
 jobs:
-  test:
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DJSMELL_AUTO_PUBLISH == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
-      - name: Download newest DJsmell video package
+      - name: Ensure video tools are available
+        run: |
+          command -v ffprobe && command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Select and send DJsmell videos to Buffer
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p videos
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --paginate --jq '.artifacts[] | select(.expired == false and (.name | startswith("djsmell-"))) | .id' | head -n 1)
-          test -n "$id" || { echo 'No DJsmell video package found. Run AutoClips first.'; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > videos.zip
-          unzip -q videos.zip -d videos
-      - name: Send one video to TikTok drafts in Buffer
-        env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          AUTO_PUBLISH: ${{ vars.DJSMELL_AUTO_PUBLISH }}
+          MODE: ${{ github.event_name == 'schedule' && 'schedule' || inputs.mode }}
         run: |
           python - <<'PY'
-          import base64, json, os, urllib.request, urllib.error
+          import base64, json, os, re, subprocess, urllib.request, urllib.error, zipfile, io, math, time
           from pathlib import Path
-          key = os.environ.get('BUFFER_API_KEY')
-          if not key:
-              raise SystemExit('Missing BUFFER_API_KEY repository secret.')
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          KEY=os.environ['BUFFER_API_KEY']
+          TZ=ZoneInfo('Europe/Belgrade')
+          MODE=os.getenv('MODE','draft')
+          USERNAME='djsmell185'
+
+          def safe(s): return str(s).replace(KEY,'[redacted]') if KEY else str(s)
           def request(url, payload, headers):
-              req = urllib.request.Request(url, data=payload, headers={'Authorization':'Bearer '+key, **headers}, method='POST')
+              req=urllib.request.Request(url,data=payload,headers={'Authorization':'Bearer '+KEY,**headers},method='POST')
               try:
-                  with urllib.request.urlopen(req, timeout=180) as r:
-                      return json.load(r)
+                  with urllib.request.urlopen(req,timeout=180) as r: return json.load(r)
               except urllib.error.HTTPError as e:
-                  if e.code == 403:
-                      raise SystemExit('HTTP 403: check API key permissions, including assets:write for media uploads.') from None
-                  raise SystemExit(f'Buffer API HTTP {e.code}; check API permissions and video format.') from None
+                  raise RuntimeError(f'Buffer HTTP {e.code}: '+('check API scopes, including assets:write' if e.code==403 else safe(e.read(1500).decode(errors='replace')))) from None
+
           def gql(query, variables=None):
-              data = request('https://api.buffer.com', json.dumps({'query':query,'variables':variables or {}}).encode(), {'Content-Type':'application/json'})
-              if data.get('errors'):
-                  raise SystemExit('GraphQL: '+str(data['errors'][0].get('message','Unknown error')).replace(key,'[redacted]'))
+              data=request('https://api.buffer.com',json.dumps({'query':query,'variables':variables or {}}).encode(),{'Content-Type':'application/json'})
+              if data.get('errors'): raise RuntimeError('GraphQL: '+safe(data['errors'][0].get('message','Unknown error')))
               return data['data']
-          orgs = gql('query { account { organizations { id name } } }')['account']['organizations']
-          matches = []
-          for org in orgs:
-              q = 'query { channels(input: {organizationId: '+json.dumps(org['id'])+'}) { id name displayName service isQueuePaused } }'
-              for ch in gql(q)['channels']:
-                  if ch['service'].lower() == 'tiktok' and any(str(ch.get(f) or '').lower().lstrip('@').strip() == 'djsmell' for f in ('name','displayName')):
-                      matches.append((org,ch))
-          if len(matches) != 1:
-              raise SystemExit('Expected exactly one TikTok channel named DJsmell. Check connected TikTok username in Buffer.')
-          org,ch = matches[0]
-          paths = sorted(Path('videos').rglob('*.mp4'))
-          if not paths:
-              raise SystemExit('No MP4 in downloaded package.')
-          p = paths[0]
-          if p.stat().st_size > 100 * 1024 * 1024:
-              raise SystemExit('Video too large for this test (100 MB maximum).')
-          title = p.stem
-          if p.with_suffix('.json').exists():
-              title = json.loads(p.with_suffix('.json').read_text()).get('title',title).split('|')[0].strip()
-          else:
-              raise SystemExit('Missing perfume metadata. Use a recent DJsmell package.')
-          def b64(x): return base64.b64encode(x.encode()).decode()
-          asset = request('https://uploads.buffer.com/uploads',p.read_bytes(),{'Tus-Resumable':'1.0.0','Content-Type':'application/offset+octet-stream','Upload-Length':str(p.stat().st_size),'Upload-Metadata':f'filename {b64(p.name)},organizationId {b64(org["id"])}'})
-          if asset.get('status') != 'ready' or not asset.get('id'):
-              raise SystemExit('Video upload not ready; no post created.')
-          query = '''mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }'''
-          inp = {'text':title+' #Perfume #Fragrance #PerfumeTok #FragranceTok #DJsmell','channelId':ch['id'],'schedulingType':'automatic','mode':'addToQueue','saveToDraft':True,'needsApproval':False,'aiAssisted':True,'metadata':{'tiktok':{'isAiGenerated':True}},'assets':[{'video':{'id':asset['id']}}]}
-          result = gql(query,{'input':inp})['createPost']
-          if not result.get('post'):
-              raise SystemExit('Buffer refused draft: '+str(result.get('message','Unknown error')).replace(key,'[redacted]'))
-          if result['post'].get('status','').lower() != 'draft':
-              raise SystemExit('Unexpected status. Check Buffer immediately.')
-          print('SUCCESS: one TikTok draft created in Buffer. Nothing scheduled for publication.')
+          def norm(s): return re.sub(r'[^a-z0-9]+','',str(s).casefold())
+          def identify():
+              orgs=gql('query { account { organizations { id name } } }')['account']['organizations']
+              matches=[]
+              for org in orgs:
+                  q='query { channels(input: {organizationId: '+json.dumps(org['id'])+'}) { id name displayName service isQueuePaused } }'
+                  for ch in gql(q)['channels']:
+                      if str(ch['service']).lower()=='tiktok' and any(norm(ch.get(f) or '')==USERNAME for f in ('name','displayName')): matches.append((org,ch))
+              if len(matches)!=1: raise RuntimeError('Expected exactly one TikTok channel @'+USERNAME+'; check connected channel.')
+              return matches[0]
+          def posts(org,ch):
+              result=[]; cursor=None
+              for _ in range(100):
+                  q='query { posts(first: 100'+(', after: '+json.dumps(cursor) if cursor else '')+', input: {organizationId: '+json.dumps(org['id'])+', filter: {channelIds: ['+json.dumps(ch['id'])+'], status: [draft,scheduled,sending,sent,error,needs_approval]}}) { edges { node { id text dueAt status } } pageInfo { hasNextPage endCursor } } }'
+                  p=gql(q)['posts']; result.extend(x['node'] for x in p['edges'])
+                  if not p['pageInfo']['hasNextPage']: return result
+                  cursor=p['pageInfo']['endCursor']
+                  if not cursor: raise RuntimeError('Invalid Buffer pagination')
+              raise RuntimeError('Too many existing posts; stop to avoid duplicates')
+          def gh(*args): return subprocess.check_output(['gh','api',*args],timeout=180)
+          def parse_dt(s): return datetime.fromisoformat(s.replace('Z','+00:00'))
+          def load_packages(now):
+              repo=os.environ['GITHUB_REPOSITORY']; pages=json.loads(gh(f'repos/{repo}/actions/artifacts?per_page=100','--paginate','--slurp'))
+              artifacts=[a for pg in pages for a in pg['artifacts'] if not a['expired'] and re.fullmatch(r'djsmell-\d+',a['name']) and now-timedelta(hours=24)<=parse_dt(a['created_at'])<=now]
+              artifacts.sort(key=lambda a:a['created_at'],reverse=True)
+              if not artifacts: raise RuntimeError('No DJsmell packages from the last 24 hours. Run AutoClips first.')
+              root=Path('daily_candidates'); root.mkdir(exist_ok=True)
+              for a in artifacts[:12]:
+                  try:
+                      with zipfile.ZipFile(io.BytesIO(gh(f'repos/{repo}/actions/artifacts/{a["id"]}/zip'))) as z:
+                          dest=root/str(a['id']); dest.mkdir(exist_ok=True)
+                          for info in z.infolist():
+                              path=Path(info.filename)
+                              if path.is_absolute() or '..' in path.parts or path.suffix.lower() not in ('.mp4','.json') or info.file_size>105*1024*1024: continue
+                              z.extract(info,dest)
+                  except Exception as e: print('Package skipped:',safe(e),flush=True)
+              return root
+
+          def title_of(m): return str(m.get('title','')).split('|')[0].strip()
+          def caption(m):
+              s=title_of(m)+'\n\n#Perfume #Fragrance #PerfumeTok #FragranceTok #DJsmell'
+              credits=[]
+              for c in m.get('visual_credits',[]):
+                  if not isinstance(c,dict): continue
+                  if c.get('license'):
+                      credits.append(' · '.join(str(c[k]) for k in ('author','license','source','changes') if c.get(k)))
+              if credits: s+='\n\nImage credits:\n'+'\n'.join(dict.fromkeys(credits))
+              if len(s)>2100: raise ValueError('Attribution too long for caption; manual review required')
+              return s
+
+          def candidate(p,used):
+              try:
+                  m=json.loads(p.with_suffix('.json').read_text()); title=title_of(m); k=norm(title)
+                  if not k or k in used or len(m.get('script',[]))<5 or not m.get('visual_credits'): return None
+                  if p.stat().st_size>100*1024*1024: return None
+                  probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(p)],timeout=15))
+                  v=next(x for x in probe['streams'] if x['codec_type']=='video'); a=next(x for x in probe['streams'] if x['codec_type']=='audio')
+                  dur=float(probe['format']['duration']); w,h=v['width'],v['height']
+                  if w<512 or h<900 or abs(w/h-9/16)>.015 or v['codec_name']!='h264' or a['codec_name']!='aac' or not 15<=dur<=100: return None
+                  script=' '.join(m['script']).lower()
+                  score=30-abs(dur-43)*.25+min(len(m['visual_credits']),5)*2+min(w/1080,1)*12
+                  if 'reliable longevity and projection estimates are not available' not in script and m.get('performance_source'): score+=15
+                  if m.get('brand_source'): score+=5
+                  if m.get('voice','').startswith('am_'): score+=3
+                  if m.get('music'): score+=2
+                  cap=caption(m)
+                  return dict(p=p,m=m,key=k,score=score,category=m.get('category','other'),caption=cap)
+              except Exception as e: print('Candidate skipped:',p.name,safe(e),flush=True); return None
+
+          def ranked(candidates):
+              remaining=sorted(candidates,key=lambda c:(-c['score'],c['key'])); output=[]; seen=set()
+              for cat in ('niche','designer','arab','niche','designer'):
+                  c=next((x for x in remaining if x['category']==cat and x['key'] not in seen),None)
+                  if c: output.append(c); seen.add(c['key'])
+              for c in remaining:
+                  if c['key'] not in seen: output.append(c); seen.add(c['key'])
+              return output
+
+          def slots_for(now,history):
+              today=now.astimezone(TZ).date()
+              for day in (today,today+timedelta(days=1)):
+                  occupied=[]
+                  for p in history:
+                      if p['status'] not in ('scheduled','sending','sent','error','needs_approval') or not p.get('dueAt'): continue
+                      t=parse_dt(p['dueAt']).astimezone(TZ)
+                      if t.date()==day: occupied.append(t)
+                  slots=[datetime(day.year,day.month,day.day,h,tzinfo=TZ) for h in (10,13,16,19,22)]
+                  future=[t for t in slots if t>now+timedelta(minutes=15)]
+                  if future:
+                      return [t for t in future if all(abs((t-o).total_seconds())>=3600 for o in occupied)][:max(0,5-len(occupied))]
+              return []
+
+          def upload(org,p):
+              def b64(x): return base64.b64encode(x.encode()).decode()
+              a=request('https://uploads.buffer.com/uploads',p.read_bytes(),{'Tus-Resumable':'1.0.0','Content-Type':'application/offset+octet-stream','Upload-Length':str(p.stat().st_size),'Upload-Metadata':f'filename {b64(p.name)},organizationId {b64(org["id"])}'})
+              if a.get('status')=='processing' and a.get('id'):
+                  aid=a['id']; q='query { assets(input: {organizationId: '+json.dumps(org['id'])+', ids: ['+json.dumps(aid)+']}) {edges {node {id status}}} }'
+                  for delay in (5,10,20,40,60):
+                      time.sleep(delay); edges=gql(q)['assets']['edges']; a=edges[0]['node'] if edges else {}
+                      if a.get('status')!='processing': break
+              if a.get('status')!='ready' or not a.get('id'): raise RuntimeError('Video asset not ready; no post created.')
+              return a['id']
+
+          def main():
+              if not KEY: raise RuntimeError('Missing BUFFER_API_KEY repository secret')
+              if MODE not in ('draft','schedule'): raise RuntimeError('Invalid mode')
+              if MODE=='schedule' and os.getenv('AUTO_PUBLISH','').lower()!='true': raise RuntimeError('Set DJSMELL_AUTO_PUBLISH=true only after verifying photo permissions and successful draft test.')
+              org,ch=identify(); print('Connected TikTok @'+USERNAME,flush=True)
+              if MODE=='schedule' and ch.get('isQueuePaused'): raise RuntimeError('Buffer queue paused; resume it in Buffer.')
+              history=posts(org,ch)
+              used={norm((p.get('text') or '').split('\n')[0].split('#')[0].strip()) for p in history}
+              now=datetime.now(timezone.utc)
+              times=slots_for(now,history) if MODE=='schedule' else [None]
+              if MODE=='schedule':
+                  queue=sum(p['status'] in ('scheduled','sending','needs_approval') for p in history)
+                  times=times[:max(0,10-queue)]
+              if not times: print('No free posting slots or Buffer queue full. Nothing added.'); return
+              root=load_packages(now); items=[x for p in root.rglob('*.mp4') if (x:=candidate(p,used))]
+              picks=ranked(items); print(f'{len(items)} eligible candidates; {len(times)} available slots.',flush=True)
+              query='mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message } } }'
+              made=0
+              for c in picks:
+                  if made>=len(times): break
+                  p=c['p']; t=times[made]
+                  try:
+                      subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(p),'-f','null','-'],check=True,timeout=180,stdout=subprocess.DEVNULL)
+                  except Exception as e: print('Decode check failed:',p.name,safe(e)); continue
+                  asset=upload(org,p)
+                  inp={'text':c['caption'],'channelId':ch['id'],'schedulingType':'automatic','mode':'addToQueue' if t is None else 'customScheduled','saveToDraft':t is None,'needsApproval':False,'aiAssisted':True,'metadata':{'tiktok':{'isAiGenerated':True}},'assets':[{'video':{'id':asset}}]}
+                  if t is not None: inp['dueAt']=t.astimezone(timezone.utc).isoformat().replace('+00:00','Z')
+                  result=gql(query,{'input':inp})['createPost']; post=result.get('post')
+                  if not post: raise RuntimeError('Buffer refused post: '+safe(result.get('message','Unknown error')))
+                  expected='draft' if t is None else 'scheduled'
+                  if post.get('status')!=expected: raise RuntimeError('Unexpected post status; check Buffer before restarting: '+safe(post.get('status')))
+                  made+=1; print(expected,title_of(c['m']),t or '',post['id'],flush=True)
+              if made<len(times): raise RuntimeError(f'Only {made}/{len(times)} eligible posts created. No duplicates or low-quality replacements forced.')
+              print(f'SUCCESS: {made} posts created in {MODE} mode.',flush=True)
+          if __name__=='__main__': main()
           PY
