@@ -1,30 +1,333 @@
-name: Scent Files 3.2 - Fullscreen Review
+name: DJsmell 3.4 - Every 3 Hours
 on:
+  schedule:
+    - cron: '17 */3 * * *'
+      timezone: 'Europe/Belgrade'
   workflow_dispatch:
     inputs:
       count:
-        description: '1 = Khamrah test, 5 = all five catalog perfumes'
+        description: 'Number of new reviews to render (up to available catalog entries)'
         type: choice
         options: ['1', '5']
-        default: '1'
+        default: '5'
       voice:
         description: 'English voice'
         type: choice
         options: ['am_michael', 'am_fenrir']
         default: 'am_michael'
-# Daily schedule intentionally disabled until photo rights and quality are reviewed.
+# Generates previews only; no social-media uploads.
+concurrency:
+  group: djsmell-generation-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   generate:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Select new perfumes
+        id: select
+        env:
+          CLIP_COUNT: ${{ inputs.count || '5' }}
+        run: |
+          cat > work34-catalog.json <<'CATALOG_JSON'
+          [
+            {
+              "name": "Khamrah",
+              "handle": "khamrah",
+              "photo": "https://perfumeloftstore.com/cdn/shop/files/lattafa-khamrah-eau-de-parfum-100ml-3_a9788743-7110-43f5-bedc-48b4c8f547c2.jpg?v=1726599118&width=1445",
+              "photo_page": "https://perfumeloftstore.com/products/lattafa-khamrah-eau-de-parfum",
+              "profile": "A rich, sweet gourmand with warm spices and a dessert-like character.",
+              "notes": [
+                [
+                  "Cinnamon, nutmeg, bergamot",
+                  "Cinnamon stick and nutmegs.jpg",
+                  "The opening is spicy, led by cinnamon and nutmeg with a little bergamot."
+                ],
+                [
+                  "Dates, praline, tuberose",
+                  "Dates fruit.jpg",
+                  "Dates and praline make the heart dense and sweet, with a floral accent."
+                ],
+                [
+                  "Vanilla, tonka, amberwood",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base is warm and creamy, with vanilla, tonka and amberwood."
+                ]
+              ],
+              "performance": "Community reviews generally describe long wear and strong projection. Actual longevity varies by skin and conditions.",
+              "occasion": "A natural fit for cool evenings. The heavy sweetness can feel too much in warm weather.",
+              "review": "https://whatscent.app/magazine/lattafa-khamrah-review"
+            },
+            {
+              "name": "Khamrah Qahwa",
+              "handle": "khamrah-qahwa",
+              "profile": "A sweet, warm gourmand with a roasted coffee accent.",
+              "notes": [
+                [
+                  "Cinnamon, cardamom, ginger",
+                  "Cinnamon stick and nutmegs.jpg",
+                  "Cinnamon, cardamom and ginger introduce a warm spicy opening."
+                ],
+                [
+                  "Praline, candied fruit, white flowers",
+                  "candied fruit food photograph",
+                  "The heart moves toward praline and candied fruit, with white flowers."
+                ],
+                [
+                  "Coffee, vanilla, tonka",
+                  "roasted coffee beans photograph",
+                  "Coffee, vanilla and tonka give the dry down a roasted sweetness."
+                ]
+              ],
+              "performance": "Community ratings suggest good staying power and noticeable projection, but individual wear varies.",
+              "occasion": "Well suited to cold evenings. The sweet profile may be heavy for hot days.",
+              "review": "https://whatscent.app/magazine/best-long-lasting-lattafa-perfumes-2026"
+            },
+            {
+              "name": "Asad",
+              "handle": "asad",
+              "profile": "A spicy amber fragrance with a woody, slightly sweet finish.",
+              "notes": [
+                [
+                  "Black pepper, pineapple, tobacco",
+                  "black peppercorns photograph",
+                  "Black pepper leads a spicy opening with pineapple and tobacco."
+                ],
+                [
+                  "Patchouli, coffee, iris",
+                  "roasted coffee beans photograph",
+                  "Coffee, patchouli and iris form the heart."
+                ],
+                [
+                  "Vanilla, amber, dry wood",
+                  "Vanilla fruit réunion3.jpg",
+                  "Vanilla and amber soften a dry woody base."
+                ]
+              ],
+              "performance": "Community ratings suggest good longevity and projection. Skin and climate affect the result.",
+              "occasion": "A richer option for cooler weather; the spicy opening may not suit everyone.",
+              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026"
+            },
+            {
+              "name": "Oud for Glory",
+              "handle": "badee-al-oud-glory",
+              "profile": "A dark, woody amber fragrance built around oud and spices.",
+              "notes": [
+                [
+                  "Saffron, nutmeg, lavender",
+                  "Cinnamon stick and nutmegs.jpg",
+                  "Saffron, nutmeg and lavender introduce the spicy opening."
+                ],
+                [
+                  "Oud, patchouli",
+                  "agarwood wood photograph",
+                  "Oud and patchouli create the woody heart."
+                ],
+                [
+                  "Oud, patchouli, musk",
+                  "agarwood wood photograph",
+                  "The base continues with oud and patchouli, supported by musk."
+                ]
+              ],
+              "performance": "Community ratings tend to indicate long wear and strong projection, though individual experiences differ.",
+              "occasion": "Suited to cooler days or evenings. Its dark woody profile can be polarizing.",
+              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026"
+            },
+            {
+              "name": "Yara",
+              "handle": "yara",
+              "profile": "A creamy, sweet fragrance with a soft fruity character.",
+              "notes": [
+                [
+                  "Orchid, heliotrope, tangerine",
+                  "orchid flower photograph",
+                  "The opening combines orchid, heliotrope and tangerine."
+                ],
+                [
+                  "Gourmand accord, tropical fruits",
+                  "tropical fruit photograph",
+                  "A gourmand accord and tropical fruits form a sweet heart."
+                ],
+                [
+                  "Vanilla, musk, sandalwood",
+                  "Vanilla fruit réunion3.jpg",
+                  "Vanilla, musk and sandalwood create a soft dry down."
+                ]
+              ],
+              "performance": "Community ratings suggest moderate longevity and projection rather than an exceptionally strong scent.",
+              "occasion": "An easy option for casual wear if you enjoy sweet fragrances. It may be too sugary for some.",
+              "review": "https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026"
+            },
+            {
+              "name": "Maahir",
+              "handle": "maahir",
+              "brand": "Lattafa",
+              "brand_source": "https://www.lattafa-usa.com/products/maahir",
+              "profile": "A fruit-led floral scent with a creamy woody base.",
+              "notes": [
+                [
+                  "Red berries, peach, bergamot",
+                  "peach fruit photograph",
+                  "Red berries, peach and bergamot form the fruity opening."
+                ],
+                [
+                  "Jasmine, peony, red lily",
+                  "peony flower photograph",
+                  "The heart introduces jasmine, peony and red lily."
+                ],
+                [
+                  "Sandalwood, vanilla flower, musk",
+                  "sandalwood wood photograph",
+                  "Sandalwood, vanilla flower and musk round out the base."
+                ]
+              ],
+              "performance": "Reliable independent wear measurements are not available for this review. Longevity and projection can vary with skin, application and weather.",
+              "occasion": "Its fruity floral character suggests a versatile daytime or evening scent, depending on personal taste.",
+              "review": "https://www.lattafa-usa.com/products/maahir"
+            },
+            {
+              "name": "Fakhar Extrait",
+              "handle": "fakhar-extrait",
+              "brand": "Lattafa",
+              "brand_source": "https://www.lattafa-usa.com/products/fakhar-extrait",
+              "profile": "A citrus and spice opening gives way to floral and leathery warmth.",
+              "notes": [
+                [
+                  "Grapefruit, pink pepper, cardamom",
+                  "grapefruit fruit photograph",
+                  "Grapefruit is joined by pink pepper and cardamom."
+                ],
+                [
+                  "Tuberose, solar notes, artemisia",
+                  "tuberose flower photograph",
+                  "Tuberose, solar notes and artemisia form the heart."
+                ],
+                [
+                  "Cashmeran, amber, labdanum, leather",
+                  "leather texture photograph",
+                  "The base combines cashmeran, amber, labdanum and leather."
+                ]
+              ],
+              "performance": "Reliable independent wear measurements are not available for this review. Longevity and projection can vary with skin, application and weather.",
+              "occasion": "The warmer base may suit evenings, while the citrus opening offers contrast. Try a sample first.",
+              "review": "https://www.lattafa-usa.com/products/fakhar-extrait"
+            },
+            {
+              "name": "Yara Tous",
+              "handle": "yara-tous",
+              "brand": "Lattafa",
+              "brand_source": "https://www.lattafa-usa.com/products/yara-tous",
+              "profile": "A tropical fruity fragrance with a floral heart and a creamy base.",
+              "notes": [
+                [
+                  "Mango, coconut, passionfruit",
+                  "mango fruit photograph",
+                  "Mango, coconut and passionfruit lead the opening."
+                ],
+                [
+                  "Jasmine, heliotrope, orange blossom",
+                  "jasmine flower photograph",
+                  "Jasmine, heliotrope and orange blossom make up the heart."
+                ],
+                [
+                  "Vanilla, musk, cashmeran",
+                  "Vanilla fruit réunion3.jpg",
+                  "Vanilla, musk and cashmeran form the base."
+                ]
+              ],
+              "performance": "Reliable independent wear measurements are not available for this review. Longevity and projection can vary with skin, application and weather.",
+              "occasion": "The tropical profile suggests casual spring or summer wear, especially for fans of sweet fruit notes.",
+              "review": "https://www.lattafa-usa.com/products/yara-tous"
+            },
+            {
+              "name": "Honor And Glory",
+              "handle": "badee-al-oud-honor-and-glory",
+              "brand": "Lattafa",
+              "brand_source": "https://www.lattafa-usa.com/products/badee-al-oud-honor-and-glory",
+              "profile": "A gourmand profile with pineapple, creamy sweetness and warm spices.",
+              "notes": [
+                [
+                  "Pineapple, creme brulee",
+                  "pineapple fruit photograph",
+                  "Pineapple and creme brulee create a fruity dessert-like opening."
+                ],
+                [
+                  "Cinnamon, turmeric, pepper, benzoin",
+                  "Cinnamon stick and nutmegs.jpg",
+                  "Cinnamon, turmeric, black pepper and benzoin bring warmth to the heart."
+                ],
+                [
+                  "Vanilla, sandalwood, cashmeran, moss",
+                  "Vanilla fruit réunion3.jpg",
+                  "The base combines vanilla, sandalwood, cashmeran and moss."
+                ]
+              ],
+              "performance": "A customer review on the brand site reports all-day wear, but this is anecdotal. Projection and longevity are not independently established here.",
+              "occasion": "Its sweet spicy composition suggests cooler-weather wear. The mossy base may not appeal to everyone.",
+              "review": "https://www.lattafa-usa.com/products/badee-al-oud-honor-and-glory"
+            },
+            {
+              "name": "Yara Candy",
+              "handle": "yara-candy",
+              "brand": "Lattafa",
+              "brand_source": "https://www.lattafa-usa.com/products/yara-candy",
+              "profile": "A sweet fruity scent with a candy-like heart and soft vanilla base.",
+              "notes": [
+                [
+                  "Blackcurrant, green tangerine",
+                  "blackcurrant fruit photograph",
+                  "Blackcurrant and green tangerine form the fruity opening."
+                ],
+                [
+                  "Strawberry fizz candy, gardenia",
+                  "strawberry fruit photograph",
+                  "Strawberry candy and gardenia create the sweet floral heart."
+                ],
+                [
+                  "Vanilla, musk, amber, sandalwood",
+                  "Vanilla fruit réunion3.jpg",
+                  "Vanilla, musk, amber and sandalwood round out the base."
+                ]
+              ],
+              "performance": "A customer on the brand site reports long wear, but this is anecdotal. Projection and individual longevity are not independently established here.",
+              "occasion": "A casual option for fans of sweet fruity fragrances. The candy character can be too sweet for some.",
+              "review": "https://www.lattafa-usa.com/products/yara-candy"
+            }
+          ]
+          CATALOG_JSON
+          python - <<'PYTHON_CODE'
+          import json, os, re
+          from pathlib import Path
+          base=Path('work34-catalog.json')
+          state=Path('djsmell-generated.json')
+          extra=Path('djsmell-catalog.json')
+          catalog=json.loads(base.read_text())
+          if extra.exists():
+           catalog+=json.loads(extra.read_text())
+          seen=set(json.loads(state.read_text())) if state.exists() else set()
+          selected=[]; handles=set()
+          for p in catalog:
+           h=p['handle']
+           if not re.fullmatch(r'[a-z0-9][a-z0-9-]*',h):raise ValueError('Invalid handle: '+h)
+           if h in seen or h in handles:continue
+           handles.add(h);selected.append(p)
+          selected=selected[:int(os.environ['CLIP_COUNT'])]
+          base.write_text(json.dumps(selected,ensure_ascii=False))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'count={len(selected)}\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('New perfumes selected: '+str(len(selected))+'\n'+'\n'.join('- '+p['name'] for p in selected)+'\n')
+          if not selected:print('Catalog exhausted. Add researched entries to djsmell-catalog.json. No duplicates generated.')
+          PYTHON_CODE
       - name: Install video renderer and voice
+        if: steps.select.outputs.count != '0'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-lato espeak-ng libsndfile1
@@ -32,9 +335,11 @@ jobs:
           python -m pip install 'Pillow>=10,<13' 'requests>=2.32,<3' 'kokoro==0.9.4' 'soundfile' 'numpy'
           python -m spacy download en_core_web_sm
       - name: Render real photo reviews
+        id: render
+        if: steps.select.outputs.count != '0'
         env:
-          CLIP_COUNT: ${{ inputs.count }}
-          TTS_VOICE: ${{ inputs.voice }}
+          CLIP_COUNT: ${{ inputs.count || '5' }}
+          TTS_VOICE: ${{ inputs.voice || 'am_michael' }}
         run: |
           cat > scent_files.py <<'PYTHON_CODE'
           import os,sys,re,math,json,wave,subprocess,hashlib,datetime,html,io
@@ -43,16 +348,12 @@ jobs:
           from PIL import Image,ImageOps,ImageDraw,ImageFont,ImageFilter
           import requests
           import numpy as np
-          ROOT=Path.cwd(); OUT=ROOT/'shorts'; OUT.mkdir(exist_ok=True); CACHE=ROOT/'work32'; CACHE.mkdir(exist_ok=True)
+          ROOT=Path.cwd(); OUT=ROOT/'shorts'; OUT.mkdir(exist_ok=True); CACHE=ROOT/'work33'; CACHE.mkdir(exist_ok=True)
           W,H,FPS=1080,1920,30
           FONT='/usr/share/fonts/truetype/lato/Lato-Heavy.ttf'; REG='/usr/share/fonts/truetype/lato/Lato-Regular.ttf'
           S=requests.Session();S.headers['User-Agent']='ScentFilesReviewPrototype/1.0 (educational media prototype)'
           PERF='https://whatscent.app/magazine/are-lattafa-perfumes-worth-it-2026'
-          CAT=[dict(name='Khamrah',handle='khamrah',photo='https://perfumeloftstore.com/cdn/shop/files/lattafa-khamrah-eau-de-parfum-100ml-3_a9788743-7110-43f5-bedc-48b4c8f547c2.jpg?v=1726599118&width=1445',photo_page='https://perfumeloftstore.com/products/lattafa-khamrah-eau-de-parfum',profile='A rich, sweet gourmand with warm spices and a dessert-like character.',notes=[('Cinnamon, nutmeg, bergamot','Cinnamon stick and nutmegs.jpg','The opening is spicy, led by cinnamon and nutmeg with a little bergamot.'),('Dates, praline, tuberose','Dates fruit.jpg','Dates and praline make the heart dense and sweet, with a floral accent.'),('Vanilla, tonka, amberwood','Vanilla fruit réunion3.jpg','The base is warm and creamy, with vanilla, tonka and amberwood.')],performance='Community reviews generally describe long wear and strong projection. Actual longevity varies by skin and conditions.',occasion='A natural fit for cool evenings. The heavy sweetness can feel too much in warm weather.',review='https://whatscent.app/magazine/lattafa-khamrah-review'),
-           dict(name='Khamrah Qahwa',handle='khamrah-qahwa',profile='A sweet, warm gourmand with a roasted coffee accent.',notes=[('Cinnamon, cardamom, ginger','Cinnamon stick and nutmegs.jpg','Cinnamon, cardamom and ginger introduce a warm spicy opening.'),('Praline, candied fruit, white flowers','candied fruit food photograph','The heart moves toward praline and candied fruit, with white flowers.'),('Coffee, vanilla, tonka','roasted coffee beans photograph','Coffee, vanilla and tonka give the dry down a roasted sweetness.')],performance='Community ratings suggest good staying power and noticeable projection, but individual wear varies.',occasion='Well suited to cold evenings. The sweet profile may be heavy for hot days.',review='https://whatscent.app/magazine/best-long-lasting-lattafa-perfumes-2026'),
-           dict(name='Asad',handle='asad',profile='A spicy amber fragrance with a woody, slightly sweet finish.',notes=[('Black pepper, pineapple, tobacco','black peppercorns photograph','Black pepper leads a spicy opening with pineapple and tobacco.'),('Patchouli, coffee, iris','roasted coffee beans photograph','Coffee, patchouli and iris form the heart.'),('Vanilla, amber, dry wood','Vanilla fruit réunion3.jpg','Vanilla and amber soften a dry woody base.')],performance='Community ratings suggest good longevity and projection. Skin and climate affect the result.',occasion='A richer option for cooler weather; the spicy opening may not suit everyone.',review=PERF),
-           dict(name='Oud for Glory',handle='badee-al-oud-glory',profile='A dark, woody amber fragrance built around oud and spices.',notes=[('Saffron, nutmeg, lavender','Cinnamon stick and nutmegs.jpg','Saffron, nutmeg and lavender introduce the spicy opening.'),('Oud, patchouli','agarwood wood photograph','Oud and patchouli create the woody heart.'),('Oud, patchouli, musk','agarwood wood photograph','The base continues with oud and patchouli, supported by musk.')],performance='Community ratings tend to indicate long wear and strong projection, though individual experiences differ.',occasion='Suited to cooler days or evenings. Its dark woody profile can be polarizing.',review=PERF),
-           dict(name='Yara',handle='yara',profile='A creamy, sweet fragrance with a soft fruity character.',notes=[('Orchid, heliotrope, tangerine','orchid flower photograph','The opening combines orchid, heliotrope and tangerine.'),('Gourmand accord, tropical fruits','tropical fruit photograph','A gourmand accord and tropical fruits form a sweet heart.'),('Vanilla, musk, sandalwood','Vanilla fruit réunion3.jpg','Vanilla, musk and sandalwood create a soft dry down.')],performance='Community ratings suggest moderate longevity and projection rather than an exceptionally strong scent.',occasion='An easy option for casual wear if you enjoy sweet fragrances. It may be too sugary for some.',review=PERF)]
+          CAT=json.loads((ROOT/'work34-catalog.json').read_text())
           # For preview only. Replace brand photos with your own/licensed assets before public posting.
           def get_image(url):
            r=S.get(url,timeout=35);r.raise_for_status();im=Image.open(io.BytesIO(r.content));im.load();return ImageOps.exif_transpose(im).convert('RGB')
@@ -67,6 +368,8 @@ jobs:
            urls=[]
            if p.get('photo'):urls.append(p['photo'])
            try:
+            
+            if p.get('brand','Lattafa').lower()!='lattafa':raise ValueError('Use the supplied or local photo for this brand')
             r=S.get('https://www.lattafa-usa.com/products/'+p['handle']+'.js',timeout=25);r.raise_for_status();j=r.json();
             if p['name'].lower() not in j.get('title','').lower() and p['handle']!='badee-al-oud-glory':raise ValueError('Product title mismatch')
             for u in j.get('images',[])[:3]:urls.append('https:'+u if u.startswith('//') else u)
@@ -103,7 +406,7 @@ jobs:
             a=max(0,int(175*(1-y/330)),int(235*((y-1100)/820)))
             d.line((0,y,W,y),fill=(0,0,0,min(230,a)))
            bg=Image.alpha_composite(bg.convert('RGBA'),overlay).convert('RGB');d=ImageDraw.Draw(bg)
-           d.text((78,130),'SCENT FILES',font=font(36),fill='white');d.text((78,186),'LATTAFA  /  FRAGRANCE GUIDE',font=font(25,True),fill=(225,225,225));
+           d.text((78,130),'SCENT FILES',font=font(36),fill='white');d.text((78,186),product.get('brand','Lattafa').upper()+'  /  FRAGRANCE GUIDE',font=font(25,True),fill=(225,225,225));
            title(d,section,1490 if is_bottle else 1380,46,(255,218,153));title(d,detail,1545 if is_bottle else 1450,67)
            bg.save(dest,quality=95)
           def ff(*args):subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
@@ -153,7 +456,7 @@ jobs:
            c=round(t*100);return f'{c//360000}:{c//6000%60:02d}:{c//100%60:02d}.{c%100:02d}'
           def render(p,k):
            work=CACHE/str(k);work.mkdir(exist_ok=True);credits=[];bottle,credit=product_photo(p);credits.append(credit)
-           scenes=[('SCENT PROFILE',p['name'],'Lattafa '+p['name']+'. '+p['profile'],bottle,True)]
+           scenes=[('SCENT PROFILE',p['name'],p.get('brand','Lattafa')+' '+p['name']+'. '+p['profile'],bottle,True)]
            for i,(detail,q,line) in enumerate(p['notes']):
             img,c=note_photo(q);credits.append(c);scenes.append((['TOP NOTES','HEART NOTES','BASE NOTES'][i],detail,line,img,False))
            scenes.extend([('PERFORMANCE','Longevity & projection',p['performance'],bottle,True),('WHEN TO WEAR','Season & occasion',p['occasion'],bottle,True)])
@@ -170,6 +473,8 @@ jobs:
              vf=f"ass={ass.as_posix()}"
              inputs=['-loop','1','-framerate',str(FPS),'-i',jpg]
             else:inputs=['-i',jpg]
+            # Fixed watermark after zoom and subtitles; same location for all scenes.
+            vf+=",drawtext=fontfile=/usr/share/fonts/truetype/lato/Lato-Heavy.ttf:text=DJsmell:fontsize=43:fontcolor=white@0.94:x=w-tw-80:y=130:shadowcolor=black@0.65:shadowx=2:shadowy=3"
             ff(*inputs,'-i',wav,'-vf',vf,'-af','apad','-t',frames/FPS,'-c:v','libx264','-preset','veryfast','-crf','21','-threads','2','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','1',seg);segments.append(seg)
            listing=work/'concat.txt';listing.write_text(''.join(f"file '{s.resolve()}'\n" for s in segments))
            joined=work/'joined.mp4';dest=OUT/f'{k:02}-{p["handle"]}.mp4'
@@ -177,15 +482,46 @@ jobs:
            seconds=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(joined)],text=True).strip())
            bgm=work/'music.wav';music(bgm,seconds)
            ff('-i',joined,'-i',bgm,'-filter_complex','[0:a]aformat=channel_layouts=stereo,volume=1.0[v];[1:a]volume=0.10[m];[v][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]','-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart',dest)
-           dest.with_suffix('.json').write_text(json.dumps({'title':'Lattafa '+p['name']+' | Fragrance Guide','script':[s[2] for s in scenes],'brand_source':'https://www.lattafa-usa.com/products/'+p['handle'],'performance_source':p['review'],'visual_credits':credits,'voice':os.getenv('TTS_VOICE','am_michael'),'music':'Original synthesized ambient instrumental','publication':'Review all photo rights and attribution before publishing. Not a personal wear test. Captions approximate speech timing. #fragrance #perfume'},indent=2,ensure_ascii=False));print(dest,flush=True)
+           dest.with_suffix('.json').write_text(json.dumps({'title':p.get('brand','Lattafa')+' '+p['name']+' | Fragrance Guide','script':[s[2] for s in scenes],'brand_source':p.get('brand_source','https://www.lattafa-usa.com/products/'+p['handle']),'performance_source':p['review'],'visual_credits':credits,'voice':os.getenv('TTS_VOICE','am_michael'),'music':'Original synthesized ambient instrumental','publication':'Review all photo rights and attribution before publishing. Not a personal wear test. Captions approximate speech timing. #fragrance #perfume'},indent=2,ensure_ascii=False));print(dest,flush=True)
           if __name__=='__main__':
-           for i,p in enumerate(CAT[:int(os.getenv('CLIP_COUNT','1'))],1):render(p,i)
+           completed=[];failures=[]
+           for i,p in enumerate(CAT,1):
+            try:
+             render(p,i);completed.append(p['handle'])
+            except Exception as e:
+             print('Failed:',p['handle'],repr(e),flush=True);failures.append(p['handle'])
+             for ext in ('.mp4','.json'):
+              (OUT/f'{i:02}-{p["handle"]}{ext}').unlink(missing_ok=True)
+           (ROOT/'work34-completed.json').write_text(json.dumps(completed))
+           with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'completed={len(completed)}\n')
+           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(f'\nRendered: {len(completed)} / {len(CAT)}. Failed: {", ".join(failures) or "none"}\n')
           PYTHON_CODE
           python scent_files.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        id: upload
+        if: steps.render.outputs.completed != '' && steps.render.outputs.completed != '0'
         with:
-          name: scent-files-${{ github.run_id }}
+          name: djsmell-${{ github.run_id }}
           path: shorts/
-          if-no-files-found: warn
-          retention-days: 7
+          if-no-files-found: error
+          retention-days: 3
+      - name: Save generation history after successful upload
+        if: steps.upload.outcome == 'success'
+        run: |
+          python - <<'PYTHON_CODE'
+          import json
+          from pathlib import Path
+          p=Path('djsmell-generated.json')
+          old=json.loads(p.read_text()) if p.exists() else []
+          new=json.loads(Path('work34-completed.json').read_text())
+          p.write_text(json.dumps(sorted(set(old+new)),indent=2)+'\n')
+          PYTHON_CODE
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add djsmell-generated.json
+          git commit -m 'Record completed DJsmell reviews [skip ci]'
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: Flag incomplete batch
+        if: steps.select.outputs.count != '0' && steps.render.outputs.completed != steps.select.outputs.count
+        run: exit 1
