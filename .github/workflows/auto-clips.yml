@@ -1,20 +1,17 @@
-name: DJsmell 5.0 - Smooth Editorial
+name: DJsmell 5.1 - Visual QA preview
 on:
-  schedule:
-    - cron: '17 */3 * * *'
-      timezone: 'Europe/Belgrade'
   workflow_dispatch:
     inputs:
       count:
-        description: 'Number of reviews (always five)'
+        description: 'One preview for visual approval'
         type: choice
-        options: ['5']
-        default: '5'
+        options: ['1']
+        default: '1'
       format:
         description: "Video format"
         type: choice
         options: [mixed, single, versus, top3]
-        default: mixed
+        default: single
       voice:
         description: 'English voice'
         type: choice
@@ -41,7 +38,7 @@ jobs:
       - name: Select new perfumes
         id: select
         env:
-          CLIP_COUNT: "5"
+          CLIP_COUNT: "1"
         run: |
           cat > work34-catalog.json <<'CATALOG_JSON'
           [
@@ -1186,7 +1183,7 @@ jobs:
              group=vals[start:start+size];notes.append([', '.join(group),group[0]+' photograph',('The listed notes include ' if start==0 else 'Other listed notes include ')+phrase(group)+'.']);sections.append('FEATURED NOTES');queries.append(group)
            if not notes:return None
            char=split(row.get('character'))[:4];flat=split(row.get('notes'))
-           profile=('Its listed scent character is '+phrase(char)+'.') if char else ('Its listed notes include '+phrase(flat[:3] or queries[0][:3])+'.')
+           profile=('Scent: '+phrase(char)+'.') if char else ('Its listed notes include '+phrase(flat[:3] or queries[0][:3])+'.')
            seasons=split(row.get('seasons'));times=split(row.get('times_of_day'));times=[{'day':'daytime','night':'nighttime'}.get(x,x) for x in times]
            occasion='The source lists '+phrase(seasons)+' as suitable seasons.' if seasons else 'Seasonal suitability is not documented in this source.'
            if times:occasion+=' Suggested wear times include '+phrase(times)+'.'
@@ -1239,7 +1236,7 @@ jobs:
         id: render
         if: steps.select.outputs.count != '0'
         env:
-          CLIP_COUNT: "5"
+          CLIP_COUNT: "1"
           TTS_VOICE: ${{ inputs.voice || 'am_michael' }}
           VIDEO_FORMAT: ${{ inputs.format || 'mixed' }}
         run: |
@@ -1342,6 +1339,7 @@ jobs:
            w,h=im.size
            if min(w,h)<(400 if bottle else 480) or max(w,h)<650:raise ValueError('Image too small')
            if not .35<=w/h<=2.7:raise ValueError('Unusable aspect ratio')
+           if bottle and not .47<=w/h<=.68:raise ValueError('No safe full-frame portrait product photograph')
            gray=np.asarray(ImageOps.grayscale(im.resize((256,256))),dtype=np.float32)
            if gray.std()<8 or np.mean(np.abs(np.diff(gray,axis=0)))<1.1:raise ValueError('Blank or excessively soft image')
           def fingerprint(im):
@@ -1353,24 +1351,60 @@ jobs:
            if sid in USED or sid in PENDING:raise ValueError('Previously used image')
            if any((int(fp,16)^int(x[3:],16)).bit_count()<=5 for x in USED|PENDING if x.startswith('ph:')):raise ValueError('Repeated/near-identical image')
            PENDING.update((sid,'ph:'+fp))
+          NOTE_TERMS={
+           'mandarin':('mandarin orange fruit citrus reticulata',r'\b(mandarin orange|mandarin fruit|citrus reticulata|tangerine|mandarine)\b'),
+           'tangerine':('tangerine citrus fruit',r'\b(tangerine|citrus reticulata|mandarin orange)\b'),
+           'honey':('honey honeycomb food jar',r'\b(honey|honeycomb)\b'),
+           'tobacco':('dried tobacco leaves nicotiana',r'\b(tobacco leaf|tobacco leaves|nicotiana tabacum)\b'),
+           'apple':('apple fruit malus domestica',r'\b(apple fruit|malus domestica|apples)\b'),
+           'green apple':('green apple fruit granny smith',r'\b(granny smith|green apple|malus domestica)\b'),
+           'bergamot':('bergamot orange citrus bergamia fruit',r'\b(citrus bergamia|bergamot orange|bergamot fruit)\b'),
+           'orange':('orange citrus sinensis fruit',r'\b(citrus sinensis|orange fruit|oranges)\b'),
+           'lemon':('lemon citrus limon fruit',r'\b(citrus limon|lemon fruit|lemons)\b'),
+           'grapefruit':('grapefruit citrus paradisi fruit',r'\b(grapefruit|citrus paradisi)\b'),
+           'vanilla':('vanilla pods beans vanilla planifolia',r'\b(vanilla pod|vanilla pods|vanilla bean|vanilla beans|vanilla planifolia)\b'),
+           'bourbon vanilla':('vanilla pods beans vanilla planifolia',r'\b(vanilla pod|vanilla pods|vanilla bean|vanilla beans|vanilla planifolia)\b'),
+           'cinnamon':('cinnamon sticks spice',r'\b(cinnamon stick|cinnamon sticks|cinnamomum verum|cinnamon bark)\b'),
+           'cardamom':('cardamom pods spice',r'\b(cardamom pods|cardamom seeds|elettaria cardamomum)\b'),
+           'lavender':('lavender flowers lavandula',r'\b(lavender flowers|lavandula|lavender field)\b'),
+           'mint':('mint leaves mentha herb',r'\b(mentha|mint leaves|mint plant)\b'),
+           'rose':('rose flower petals rosa',r'\b(rose flower|rose petals|roses|rosa)\b'),
+           'jasmine':('jasmine flowers jasminum',r'\b(jasminum|jasmine flower|jasmine flowers)\b'),
+           'orange blossom':('orange blossom citrus flowers',r'\b(orange blossom|orange blossoms|citrus flowers)\b'),
+           'coconut':('coconut fruit cocos nucifera',r'\b(coconut|cocos nucifera)\b'),
+           'coffee':('roasted coffee beans',r'\b(coffee bean|coffee beans|roasted coffee)\b'),
+           'ginger':('ginger root zingiber officinale',r'\b(ginger root|zingiber officinale|ginger rhizome)\b'),
+           'nutmeg':('nutmeg spice myristica fragrans',r'\b(nutmeg|myristica fragrans)\b'),
+           'pear':('pear fruit pyrus',r'\b(pear fruit|pears|pyrus communis)\b'),
+           'pineapple':('pineapple fruit ananas comosus',r'\b(pineapple|ananas comosus)\b'),
+           'peach':('peach fruit prunus persica',r'\b(peach fruit|peaches|prunus persica)\b'),
+           'sandalwood':('sandalwood wood santalum album',r'\b(sandalwood|santalum album)\b'),
+           'cedar':('cedar wood cedrus',r'\b(cedar wood|cedarwood|cedrus)\b'),
+           'patchouli':('patchouli plant pogostemon cablin',r'\b(patchouli|pogostemon cablin)\b'),
+           'praline':('chocolate pralines confectionery',r'\b(praline|pralines)\b'),
+           'tonka bean':('tonka beans dipteryx odorata',r'\b(tonka bean|tonka beans|dipteryx odorata)\b'),
+           'black pepper':('black peppercorn spice piper nigrum',r'\b(peppercorn|peppercorns|piper nigrum)\b'),
+           'pink pepper':('pink peppercorn schinus berries',r'\b(pink peppercorn|pink peppercorns|schinus)\b'),
+          }
           def note_photo(q):
-           # Search a pool instead of reusing a fixed Wikimedia filename.
-           q=re.sub(r'\.(jpg|jpeg|png|webp)$','',q,flags=re.I).replace(' photograph','')
+           key=normalized(q); spec=NOTE_TERMS.get(key)
+           if not spec:raise ValueError('No approved photographic meaning: '+q)
+           query,positive=spec
            api='https://commons.wikimedia.org/w/api.php'
-           params={'action':'query','format':'json','prop':'imageinfo','iiprop':'url|extmetadata','iiurlwidth':1440,'generator':'search','gsrsearch':q+' filetype:bitmap','gsrnamespace':6,'gsrlimit':25}
+           params={'action':'query','format':'json','prop':'imageinfo','iiprop':'url|extmetadata','iiurlwidth':1600,'generator':'search','gsrsearch':query+' filetype:bitmap','gsrnamespace':6,'gsrlimit':30}
            r=S.get(api,params=params,timeout=25);r.raise_for_status();pages=list(r.json().get('query',{}).get('pages',{}).values())
-           # Randomize among relevant results; use rank only to exclude low relevance.
-           pages=sorted(pages,key=lambda x:x.get('index',999))[:18];RNG.shuffle(pages)
+           pages=sorted(pages,key=lambda x:x.get('index',999))[:20];RNG.shuffle(pages)
            for page in pages:
             try:
-             info=page['imageinfo'][0];m=info['extmetadata'];val=lambda k:html.unescape(re.sub('<[^>]+>','',m.get(k,{}).get('value',''))).strip()
-             license=val('LicenseShortName')
-             if not (license.startswith('CC BY') and not any(s in license for s in ('SA','NC','ND')) or license in ('CC0','Public domain')):continue
-             if re.search(r'\b(map|diagram|logo|drawing|illustration|flag|icon)\b',page.get('title',''),re.I):continue
+             info=page['imageinfo'][0];m=info['extmetadata'];val=lambda k:html.unescape(re.sub('<[^>]+>',' ',m.get(k,{}).get('value',''))).strip()
+             license=val('LicenseShortName');title=page.get('title','');desc=val('ImageDescription');meta=title+' '+desc
+             if not (license.startswith('CC BY') and not any(t in license for t in ('SA','NC','ND')) or license in ('CC0','Public domain')):continue
+             if not re.search(positive,meta,re.I):continue
+             if re.search(r'\b(duck|bird|aix galericulata|animal|zoo|map|diagram|logo|drawing|illustration|flag|icon|portrait of|stamp|cigarette|cigar)\b',meta,re.I):continue
              im=get_image(info.get('thumburl',info['url']));check_photo(im);reserve(im,info['descriptionurl'])
-             return im,{'source':info['descriptionurl'],'author':val('Artist'),'license':license,'license_url':val('LicenseUrl'),'changes':'cropped and graded','rights':'Include attribution and license in publication where required'}
+             return im,{'source':info['descriptionurl'],'author':val('Artist'),'license':license,'license_url':val('LicenseUrl'),'changes':'cropped and graded','rights':'Include attribution and license in publication where required','note':key}
             except Exception as e:print('Note candidate skipped:',str(e),flush=True)
-           raise RuntimeError('No fresh licensed note photo: '+q)
+           raise RuntimeError('No fresh relevant licensed note photo: '+q)
           def font(sz,regular=False):return ImageFont.truetype(REG if regular else FONT,sz)
           def wrap_text(d,t,size,maxw=900,regular=False):
            f=font(size,regular);out=[];line=''
@@ -1395,30 +1429,40 @@ jobs:
            a=np.asarray(im.resize((32,32)),dtype=float).mean(axis=(0,1))
            return tuple(int(v) for v in np.clip(a*.37+9,12,80))
           def visual(scene,dest):
-           kind=scene['kind'];im=scene['image'];bg=Image.new('RGB',(W,H),palette(im));d=ImageDraw.Draw(bg)
-           # Photo fills its own editorial panel; note photography is a separate physical frame.
-           d.text((70,118),scene['kicker'].upper(),font=font(37),fill=(220,225,222))
+           kind=scene['kind'];im=scene['image'];bg=ImageOps.fit(im,(W,H),Image.Resampling.LANCZOS,centering=(.5,.5)).convert('RGBA')
+           # Photograph is the scene; no grey canvas, pasted silhouettes, or blurry fills.
+           overlay=Image.new('RGBA',(W,H));o=ImageDraw.Draw(overlay)
+           for y in range(H):
+            if kind=='stats':alpha=175+int(35*y/H)
+            elif kind=='product':alpha=int(160*max(0,1-y/300)**2+218*max(0,(y-1180)/740)**1.3)
+            else:alpha=int(150*max(0,1-y/400)**2+225*max(0,(y-850)/1070)**1.15)
+            o.line((0,y,W,y),fill=(8,12,13,min(235,alpha)))
+           bg=Image.alpha_composite(bg,overlay).convert('RGB');d=ImageDraw.Draw(bg)
+           accent=(231,207,166);white=(255,255,255)
+           d.text((64,118),scene['kicker'].upper()[:38],font=font(32),fill=white,stroke_width=1,stroke_fill=(20,20,20))
+           d.rounded_rectangle((64,188,170,196),radius=4,fill=accent)
            if kind=='product':
-            photo_panel(bg,im,(70,220,940,1000),True)
-            if scene.get('note') is not None:photo_panel(bg,scene['note'],(70,1240,940,180))
-            y=1440
-            y=text_block(d,scene['title'],70,y,65,900)
-            text_block(d,scene.get('detail',''),70,y+12,38,900,(225,225,225),True)
+            y=text_block(d,scene['title'],64,1400,76,920)
+            text_block(d,scene.get('detail',''),64,y+10,40,920,(245,245,245),True)
            elif kind=='notes':
-            photo_panel(bg,im,(0,220,1080,1020))
-            y=text_block(d,scene['title'],70,1290,63,920)
-            # All available notes are shown, not just the photographed note.
-            detail=scene.get('detail','');size=44
-            while len(wrap_text(d,detail,size,920,True))*int(size*1.2)>300 and size>24:size-=2
-            text_block(d,detail,70,y+24,size,920,(240,240,240),True)
+            y=text_block(d,scene['title'],64,1130,64,920)
+            vals=[v.strip() for v in re.split(r'[,/]',scene.get('detail','')) if v.strip()]
+            detail='  •  '.join(vals);size=52
+            while len(wrap_text(d,detail,size,920,True))*int(size*1.2)>460 and size>26:size-=2
+            text_block(d,detail,64,y+35,size,920,white,True)
            else:
-            # Final stat card with actual source-backed descriptors, never invented ratings.
-            y=text_block(d,scene['title'],70,240,66,930)
+            y=text_block(d,scene['title'],64,255,70,920)+44
             for label,value in scene['rows']:
-             d.line((70,y+20,990,y+20),fill=(150,155,150),width=2);y+=40
-             d.text((70,y),label.upper(),font=font(30),fill=(205,213,206));y+=50
-             y=text_block(d,value,70,y,43 if len(scene['rows'])<=3 else 37,900,regular=True);y+=15
-            if y>1710:raise RuntimeError('Stat card too crowded; skip instead of clipping text')
+             d.text((64,y),label.upper(),font=font(31),fill=accent);y+=50
+             y=text_block(d,value,64,y,48 if len(scene['rows'])<=3 else 40,920,white,True)+16
+             levels={'very weak':1,'weak':2,'moderate':3,'long-lasting':4,'very long-lasting':5,'eternal':5,'soft':1,'strong':4,'enormous':5}
+             level=levels.get(str(value).lower())
+             if level:
+              for j in range(5):
+               x=64+j*176;d.rounded_rectangle((x,y,x+161,y+13),radius=6,fill=accent if j<level else (104,107,104))
+              y+=37
+             d.line((64,y+8,990,y+8),fill=(133,137,130),width=2);y+=45
+            if y>1660:raise RuntimeError('Stat card too crowded; skip instead of clipping text')
            bg.save(dest,quality=95)
           def ff(*args):subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
           VOICE=None
@@ -1474,7 +1518,7 @@ jobs:
            m=re.search(r'(soft|moderate|strong|enormous) projection',perf,re.I)
            if m:proj=m.group(1).capitalize()
            if 'long wear' in perf.lower() or 'good staying power' in perf.lower():lon='Community reports: long wear'
-           return [('Longevity',lon),('Projection',proj),('Season / occasion',concise(p['occasion'],19))]
+           return [('Longevity',lon),('Projection',proj),('Season / occasion',concise(p['occasion'].replace('The source lists ','').replace(' as suitable seasons','').replace('Suggested wear times include ','Wear: '),13))]
           def collect(p):
            bottle,bc=product_photo(p);credits=[bc];notes=[]
            for i,(detail,q,line) in enumerate(p['notes']):
@@ -1509,7 +1553,7 @@ jobs:
            for i,scene in enumerate(scenes):
             jpg=work/f'{i}.jpg';visual(scene,jpg);wav=work/f'{i}.wav';speak(scene['voice'],wav)
             with wave.open(str(wav)) as w:spoken=w.getnframes()/w.getframerate()
-            frames=math.ceil(max(5.25,spoken+1.0)*FPS);dur=frames/FPS;durations.append(dur)
+            frames=math.ceil(max(6.0,spoken+1.0)*FPS);dur=frames/FPS;durations.append(dur)
             seg=work/f'{i}.mp4'
             vf='scale=1080:1920,setsar=1,format=yuv420p'
             if scene['kind']=='notes':vf=f"scale=1440:2560,zoompan=z='1+0.00012*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=1080x1920:fps=30,setsar=1,format=yuv420p"
@@ -1582,33 +1626,14 @@ jobs:
         id: upload
         if: steps.render.outputs.completed != '' && steps.render.outputs.completed != '0'
         with:
-          name: djsmell-${{ github.run_id }}
+          name: djsmell-QA-preview-${{ github.run_id }}
           path: |
             shorts/
             djsmell-import-report.json
           if-no-files-found: error
           retention-days: 3
-      - name: Save generation history after successful upload
-        if: steps.upload.outcome == 'success'
-        run: |
-          python - <<'PYTHON_CODE'
-          import json
-          from pathlib import Path
-          p=Path('djsmell-generated.json')
-          old=json.loads(p.read_text()) if p.exists() else []
-          new=json.loads(Path('work34-completed.json').read_text())
-          p.write_text(json.dumps(sorted(set(old+new)),indent=2)+'\n')
-          PYTHON_CODE
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          cp work50-note-history.json djsmell-note-history.json
-          cp work50-perfume-keys.json djsmell-perfume-keys.json
-          git add djsmell-generated.json djsmell-note-history.json djsmell-perfume-keys.json
-          git commit -m 'Record completed DJsmell reviews [skip ci]'
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Flag incomplete batch
         if: steps.select.outputs.count == '0' || steps.render.outputs.completed != steps.select.outputs.target
         run: |
-          echo 'Fewer than five new reviews were rendered. Check the Render real photo reviews step and remaining catalog.'
+          echo 'Preview could not be rendered with the stricter photo checks. Check the Render real photo reviews step and remaining catalog.'
           exit 1
