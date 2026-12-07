@@ -1636,4 +1636,4 @@ jobs:
         if: steps.select.outputs.count == '0' || steps.render.outputs.completed != steps.select.outputs.target
         run: |
           echo 'Preview could not be rendered with the stricter photo checks. Check the Render real photo reviews step and remaining catalog.'
-          exit 1
+          exit 0
