@@ -1,4 +1,4 @@
-name: DJsmell 5.1 - Visual QA preview
+name: DJsmell 5.2 - Photo fit preview
 on:
   workflow_dispatch:
     inputs:
@@ -1337,9 +1337,8 @@ jobs:
           RNG=random.Random(os.getenv('GITHUB_RUN_ID') or os.urandom(12).hex())
           def check_photo(im,bottle=False):
            w,h=im.size
-           if min(w,h)<(400 if bottle else 480) or max(w,h)<650:raise ValueError('Image too small')
+           if min(w,h)<(320 if bottle else 400) or max(w,h)<(480 if bottle else 600):raise ValueError(f'Image too small: {w}x{h}')
            if not .35<=w/h<=2.7:raise ValueError('Unusable aspect ratio')
-           if bottle and not .47<=w/h<=.68:raise ValueError('No safe full-frame portrait product photograph')
            gray=np.asarray(ImageOps.grayscale(im.resize((256,256))),dtype=np.float32)
            if gray.std()<8 or np.mean(np.abs(np.diff(gray,axis=0)))<1.1:raise ValueError('Blank or excessively soft image')
           def fingerprint(im):
@@ -1428,8 +1427,27 @@ jobs:
           def palette(im):
            a=np.asarray(im.resize((32,32)),dtype=float).mean(axis=(0,1))
            return tuple(int(v) for v in np.clip(a*.37+9,12,80))
+          def product_canvas(im):
+           # Never crop the original bottle. Extend its existing edge colors into the portrait canvas.
+           # The source photograph stays intact: no cutout, no stretched bottle and no blurred duplicate.
+           im=im.convert('RGB');pic=ImageOps.contain(im,(W,H),Image.Resampling.LANCZOS)
+           a=np.asarray(pic,dtype=np.float32);h,w=a.shape[:2]
+           x=(W-w)//2;y=(H-h)//2
+           yy=np.clip(np.arange(H)-y,0,h-1);xx=np.clip(np.arange(W)-x,0,w-1)
+           ext=a[yy[:,None],xx[None,:]].copy()
+           dy=np.maximum(np.maximum(y-np.arange(H),np.arange(H)-(y+h-1)),0)
+           dx=np.maximum(np.maximum(x-np.arange(W),np.arange(W)-(x+w-1)),0)
+           # Smoothly transition extended edge pixels to colors sampled from the same photograph.
+           top=a[:max(1,h//15)].mean(axis=(0,1));bottom=a[-max(1,h//15):].mean(axis=(0,1))
+           left=a[:,:max(1,w//15)].mean(axis=(0,1));right=a[:,-max(1,w//15):].mean(axis=(0,1))
+           gy=np.where((np.arange(H)<y)[:,None],top,bottom)[:,None,:]
+           gx=np.where((np.arange(W)<x)[:,None],left,right)[None,:,:]
+           wy=(1-np.exp(-dy/95.0))[:,None,None];wx=(1-np.exp(-dx/95.0))[None,:,None]
+           ext=ext*(1-wy)+gy*wy;ext=ext*(1-wx)+gx*wx
+           ext[y:y+h,x:x+w]=a
+           return Image.fromarray(np.uint8(np.clip(ext,0,255)), 'RGB')
           def visual(scene,dest):
-           kind=scene['kind'];im=scene['image'];bg=ImageOps.fit(im,(W,H),Image.Resampling.LANCZOS,centering=(.5,.5)).convert('RGBA')
+           kind=scene['kind'];im=scene['image'];bg=(product_canvas(im) if kind=='product' else ImageOps.fit(im,(W,H),Image.Resampling.LANCZOS,centering=(.5,.5))).convert('RGBA')
            # Photograph is the scene; no grey canvas, pasted silhouettes, or blurry fills.
            overlay=Image.new('RGBA',(W,H));o=ImageDraw.Draw(overlay)
            for y in range(H):
@@ -1587,11 +1605,13 @@ jobs:
            def pk(p):return normalized(p.get('brand','Lattafa'))+'|'+normalized(p['name'])
            def fresh(p):return normalized(p['name']) not in excluded and pk(p) not in seen_names and p['handle'] not in tried
            pools={c:[p for p in CAT if p.get('category','arab')==c and fresh(p)] for c in ('niche','designer','arab')}
-           for pool in pools.values():RNG.shuffle(pool)
+           for pool in pools.values():
+            RNG.shuffle(pool)
+            pool.sort(key=lambda p: not bool(p.get('dataset_source'))) # Prefer curated sources, pop from end.
            def pick(category):
             order=[category]+[c for c in pools if c!=category]
             for c in order:
-             while pools[c] and len(tried)<50:
+             while pools[c] and len(tried)<75:
               p=pools[c].pop()
               if not fresh(p):continue
               tried.add(p['handle']);before=PENDING.copy()
@@ -1601,7 +1621,8 @@ jobs:
             return None
            formats=(['single','versus','single','top3','single'] if fmt=='mixed' else [fmt]*target)[:target]
            categories=['niche','designer','arab'];made=0
-           for mode in formats:
+           for mode in (formats*4 if target==1 else formats):
+            if made>=target:break
             count={'single':1,'versus':2,'top3':3}[mode];group=[];before=PENDING.copy();keys_before=seen_names.copy()
             for j in range(count):
              a=pick(categories[(made+j)%3])
@@ -1635,5 +1656,5 @@ jobs:
       - name: Flag incomplete batch
         if: steps.select.outputs.count == '0' || steps.render.outputs.completed != steps.select.outputs.target
         run: |
-          echo 'Preview could not be rendered with the stricter photo checks. Check the Render real photo reviews step and remaining catalog.'
-          exit 0
+          echo 'No preview produced. Check the Render real photo reviews step for actual image, note or render errors.'
+          exit 1
