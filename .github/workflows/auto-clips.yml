@@ -1,4 +1,4 @@
-name: DJsmell 4.1 - 1000+ Fragrance Catalog
+name: DJsmell 5.0 - Smooth Editorial
 on:
   schedule:
     - cron: '17 */3 * * *'
@@ -10,6 +10,11 @@ on:
         type: choice
         options: ['5']
         default: '5'
+      format:
+        description: "Video format"
+        type: choice
+        options: [mixed, single, versus, top3]
+        default: mixed
       voice:
         description: 'English voice'
         type: choice
@@ -1171,13 +1176,14 @@ jobs:
            # Use actual pyramid where provided, otherwise label the notes as unranked.
            notes=[];sections=[];queries=[]
            for field,label,lead in [('top_notes','TOP NOTES','The listed opening notes include '),('heart_notes','HEART NOTES','The listed heart notes include '),('base_notes','BASE NOTES','The listed base notes include ')]:
-            vals=split(row.get(field))[:5]
+            vals=split(row.get(field))
             if vals:
              notes.append([', '.join(vals),vals[0]+' photograph',lead+phrase(vals)+'.']);sections.append(label);queries.append(vals)
            if not notes:
-            vals=split(row.get('notes'))[:9]
-            for start in range(0,len(vals),3):
-             group=vals[start:start+3];notes.append([', '.join(group),group[0]+' photograph',('The listed notes include ' if start==0 else 'Other listed notes include ')+phrase(group)+'.']);sections.append('FEATURED NOTES');queries.append(group)
+            vals=split(row.get('notes'))
+            size=max(3,(len(vals)+2)//3)
+            for start in range(0,len(vals),size):
+             group=vals[start:start+size];notes.append([', '.join(group),group[0]+' photograph',('The listed notes include ' if start==0 else 'Other listed notes include ')+phrase(group)+'.']);sections.append('FEATURED NOTES');queries.append(group)
            if not notes:return None
            char=split(row.get('character'))[:4];flat=split(row.get('notes'))
            profile=('Its listed scent character is '+phrase(char)+'.') if char else ('Its listed notes include '+phrase(flat[:3] or queries[0][:3])+'.')
@@ -1235,9 +1241,10 @@ jobs:
         env:
           CLIP_COUNT: "5"
           TTS_VOICE: ${{ inputs.voice || 'am_michael' }}
+          VIDEO_FORMAT: ${{ inputs.format || 'mixed' }}
         run: |
           cat > scent_files.py <<'PYTHON_CODE'
-          import os,sys,re,math,json,wave,subprocess,hashlib,datetime,html,io
+          import os,sys,re,math,json,wave,random,subprocess,hashlib,datetime,html,io
           from pathlib import Path
           from urllib.parse import quote, urljoin, urlsplit, urlunsplit
           from bs4 import BeautifulSoup
@@ -1265,12 +1272,14 @@ jobs:
            return re.sub(r'[^a-z0-9]+',' ',t).strip()
           def product_photo(p):
            own=local_image(p['handle']);
-           if own:return own
+           if own:
+            check_photo(own[0],True)
+            return own
            urls=[]
            if p.get('photo'):urls.append(p['photo'])
            page=p.get('photo_page') or p.get('brand_source') or 'https://www.lattafa-usa.com/products/'+p['handle']
            def matches(title):
-            return set(normalized(p['name']).split()).issubset(set(normalized(title).split())) or p['handle']=='badee-al-oud-glory'
+            return set(normalized(p['name']).split()).issubset(set(normalized(title).split())) and not re.search(r'\b(decant|sample|tester|inspired|atomizer)\b',normalized(title))
            if '/products/' in page:
             try:
              u=urlsplit(page);endpoint=urlunsplit((u.scheme,u.netloc,u.path.rstrip('/')+'.js','',''))
@@ -1319,39 +1328,97 @@ jobs:
               if node.get('content'):urls.append(urljoin(r.url,node['content']))
             except Exception as e:print('Product page lookup:',e,flush=True)
            for url in dict.fromkeys(urls):
-            try:return get_image(url),{'source':url,'page':page,'rights':'Third-party product photo; preview only until permission is cleared'}
+            try:
+             im=get_image(url);check_photo(im,True)
+             return im,{'source':url,'page':page,'rights':'Third-party product photo; preview only until permission is cleared'}
             except Exception as e:print('Photo failed:',e,flush=True)
            raise RuntimeError('No real product photo for '+p['name']+'; add assets/'+p['handle']+'.jpg. No fake substitute.')
+          # Persist across GitHub runs; never reuse the same note asset (including near-identical copies).
+          HISTORY=ROOT/'djsmell-note-history.json'
+          USED=set(json.loads(HISTORY.read_text())) if HISTORY.exists() else set()
+          PENDING=set()
+          RNG=random.Random(os.getenv('GITHUB_RUN_ID') or os.urandom(12).hex())
+          def check_photo(im,bottle=False):
+           w,h=im.size
+           if min(w,h)<(400 if bottle else 480) or max(w,h)<650:raise ValueError('Image too small')
+           if not .35<=w/h<=2.7:raise ValueError('Unusable aspect ratio')
+           gray=np.asarray(ImageOps.grayscale(im.resize((256,256))),dtype=np.float32)
+           if gray.std()<8 or np.mean(np.abs(np.diff(gray,axis=0)))<1.1:raise ValueError('Blank or excessively soft image')
+          def fingerprint(im):
+           gray=np.asarray(ImageOps.grayscale(im.resize((9,8))),dtype=np.int16)
+           bits=(gray[:,1:]>gray[:,:-1]).reshape(-1)
+           return f'{int("".join("1" if x else "0" for x in bits),2):016x}'
+          def reserve(im,src):
+           fp=fingerprint(im); sid='url:'+hashlib.sha256(src.encode()).hexdigest()
+           if sid in USED or sid in PENDING:raise ValueError('Previously used image')
+           if any((int(fp,16)^int(x[3:],16)).bit_count()<=5 for x in USED|PENDING if x.startswith('ph:')):raise ValueError('Repeated/near-identical image')
+           PENDING.update((sid,'ph:'+fp))
           def note_photo(q):
-           own=local_image(re.sub(r'[^a-z0-9]+','-',q.lower()).strip('-'))
-           if own:return own
-           api='https://commons.wikimedia.org/w/api.php';params={'action':'query','format':'json','prop':'imageinfo','iiprop':'url|extmetadata','iiurlwidth':1400}
-           if q.lower().endswith('.jpg'):params['titles']='File:'+q
-           else:params.update(generator='search',gsrsearch=q.replace(' photograph','')+' filetype:bitmap',gsrnamespace=6,gsrlimit=12)
-           r=S.get(api,params=params,timeout=30);r.raise_for_status();pages=r.json().get('query',{}).get('pages',{}).values()
-           for page in sorted(pages,key=lambda x:x.get('index',0)):
+           # Search a pool instead of reusing a fixed Wikimedia filename.
+           q=re.sub(r'\.(jpg|jpeg|png|webp)$','',q,flags=re.I).replace(' photograph','')
+           api='https://commons.wikimedia.org/w/api.php'
+           params={'action':'query','format':'json','prop':'imageinfo','iiprop':'url|extmetadata','iiurlwidth':1440,'generator':'search','gsrsearch':q+' filetype:bitmap','gsrnamespace':6,'gsrlimit':25}
+           r=S.get(api,params=params,timeout=25);r.raise_for_status();pages=list(r.json().get('query',{}).get('pages',{}).values())
+           # Randomize among relevant results; use rank only to exclude low relevance.
+           pages=sorted(pages,key=lambda x:x.get('index',999))[:18];RNG.shuffle(pages)
+           for page in pages:
             try:
              info=page['imageinfo'][0];m=info['extmetadata'];val=lambda k:html.unescape(re.sub('<[^>]+>','',m.get(k,{}).get('value',''))).strip()
-             license=val('LicenseShortName');
-             if not any(x in license for x in ['CC BY','CC0','Public domain']):continue
-             im=get_image(info.get('thumburl',info['url']));
-             return im,{'source':info['descriptionurl'],'author':val('Artist'),'license':license,'license_url':val('LicenseUrl'),'changes':'cropped, darkened, animated','rights':'Follow license; share-alike where required'}
-            except Exception as e:print('Note candidate failed:',e,flush=True)
-           raise RuntimeError('No usable note photo: '+q+'; add a licensed image to assets.')
+             license=val('LicenseShortName')
+             if not (license.startswith('CC BY') and not any(s in license for s in ('SA','NC','ND')) or license in ('CC0','Public domain')):continue
+             if re.search(r'\b(map|diagram|logo|drawing|illustration|flag|icon)\b',page.get('title',''),re.I):continue
+             im=get_image(info.get('thumburl',info['url']));check_photo(im);reserve(im,info['descriptionurl'])
+             return im,{'source':info['descriptionurl'],'author':val('Artist'),'license':license,'license_url':val('LicenseUrl'),'changes':'cropped and graded','rights':'Include attribution and license in publication where required'}
+            except Exception as e:print('Note candidate skipped:',str(e),flush=True)
+           raise RuntimeError('No fresh licensed note photo: '+q)
           def font(sz,regular=False):return ImageFont.truetype(REG if regular else FONT,sz)
-          def title(d,t,y,sz=70,fill='white'):
-           while d.textlength(t,font=font(sz))>900 and sz>24:sz-=2
-           d.text((540,y),t,font=font(sz),fill=fill,anchor='mt')
-          def visual(im,product,section,detail,is_bottle,dest):
-           # Full-bleed photograph; no separate inset or blurred border.
-           bg=ImageOps.fit(im,(W,H),Image.Resampling.LANCZOS,centering=(.5,.5))
-           overlay=Image.new('RGBA',(W,H));d=ImageDraw.Draw(overlay)
-           for y in range(H):
-            a=max(0,int(175*(1-y/330)),int(235*((y-1100)/820)))
-            d.line((0,y,W,y),fill=(0,0,0,min(230,a)))
-           bg=Image.alpha_composite(bg.convert('RGBA'),overlay).convert('RGB');d=ImageDraw.Draw(bg)
-           d.text((78,130),'SCENT FILES',font=font(36),fill='white');d.text((78,186),product.get('brand','Lattafa').upper()+'  /  FRAGRANCE GUIDE',font=font(25,True),fill=(225,225,225));
-           title(d,section,1490 if is_bottle else 1380,46,(255,218,153));title(d,detail,1545 if is_bottle else 1450,67)
+          def wrap_text(d,t,size,maxw=900,regular=False):
+           f=font(size,regular);out=[];line=''
+           for word in str(t).split():
+            n=(line+' '+word).strip()
+            if line and d.textlength(n,font=f)>maxw:out.append(line);line=word
+            else:line=n
+           if line:out.append(line)
+           return out
+          def text_block(d,t,x,y,size=56,maxw=900,fill='white',regular=False):
+           for line in wrap_text(d,t,size,maxw,regular):
+            d.text((x,y),line,font=font(size,regular),fill=fill);y+=int(size*1.2)
+           return y
+          def photo_panel(bg,im,rect,contain=False):
+           x,y,w,h=rect
+           if contain:
+            # Keep original photograph intact. Never stretch or make a sticker cutout.
+            pic=ImageOps.contain(im,(w,h),Image.Resampling.LANCZOS)
+            bg.paste(pic,(x+(w-pic.width)//2,y+(h-pic.height)//2))
+           else:bg.paste(ImageOps.fit(im,(w,h),Image.Resampling.LANCZOS), (x,y))
+          def palette(im):
+           a=np.asarray(im.resize((32,32)),dtype=float).mean(axis=(0,1))
+           return tuple(int(v) for v in np.clip(a*.37+9,12,80))
+          def visual(scene,dest):
+           kind=scene['kind'];im=scene['image'];bg=Image.new('RGB',(W,H),palette(im));d=ImageDraw.Draw(bg)
+           # Photo fills its own editorial panel; note photography is a separate physical frame.
+           d.text((70,118),scene['kicker'].upper(),font=font(37),fill=(220,225,222))
+           if kind=='product':
+            photo_panel(bg,im,(70,220,940,1000),True)
+            if scene.get('note') is not None:photo_panel(bg,scene['note'],(70,1240,940,180))
+            y=1440
+            y=text_block(d,scene['title'],70,y,65,900)
+            text_block(d,scene.get('detail',''),70,y+12,38,900,(225,225,225),True)
+           elif kind=='notes':
+            photo_panel(bg,im,(0,220,1080,1020))
+            y=text_block(d,scene['title'],70,1290,63,920)
+            # All available notes are shown, not just the photographed note.
+            detail=scene.get('detail','');size=44
+            while len(wrap_text(d,detail,size,920,True))*int(size*1.2)>300 and size>24:size-=2
+            text_block(d,detail,70,y+24,size,920,(240,240,240),True)
+           else:
+            # Final stat card with actual source-backed descriptors, never invented ratings.
+            y=text_block(d,scene['title'],70,240,66,930)
+            for label,value in scene['rows']:
+             d.line((70,y+20,990,y+20),fill=(150,155,150),width=2);y+=40
+             d.text((70,y),label.upper(),font=font(30),fill=(205,213,206));y+=50
+             y=text_block(d,value,70,y,43 if len(scene['rows'])<=3 else 37,900,regular=True);y+=15
+            if y>1710:raise RuntimeError('Stat card too crowded; skip instead of clipping text')
            bg.save(dest,quality=95)
           def ff(*args):subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
           VOICE=None
@@ -1398,72 +1465,117 @@ jobs:
             f.setnchannels(2);f.setsampwidth(2);f.setframerate(sr);f.writeframes((np.clip(out,-1,1)*32767).astype('<i2').tobytes())
           def timestamp(t):
            c=round(t*100);return f'{c//360000}:{c//6000%60:02d}:{c//100%60:02d}.{c%100:02d}'
-          def render(p,k):
-           work=CACHE/str(k);work.mkdir(exist_ok=True);credits=[];bottle,credit=product_photo(p);credits.append(credit)
-           scenes=[('SCENT PROFILE',p['name'],p.get('brand','Lattafa')+' '+p['name']+'. '+p['profile'],bottle,True)]
+          def concise(t,limit=18):
+           words=t.split();return t if len(words)<=limit else ' '.join(words[:limit]).rstrip(',;')+'.'
+          def stat_rows(p):
+           perf=p['performance'];lon='Not verified';proj='Not verified'
+           m=re.search(r'(?:describe |suggest )?(very weak|weak|moderate|long-lasting|very long-lasting|eternal) longevity',perf,re.I)
+           if m:lon=m.group(1).capitalize()
+           m=re.search(r'(soft|moderate|strong|enormous) projection',perf,re.I)
+           if m:proj=m.group(1).capitalize()
+           if 'long wear' in perf.lower() or 'good staying power' in perf.lower():lon='Community reports: long wear'
+           return [('Longevity',lon),('Projection',proj),('Season / occasion',concise(p['occasion'],19))]
+          def collect(p):
+           bottle,bc=product_photo(p);credits=[bc];notes=[]
            for i,(detail,q,line) in enumerate(p['notes']):
-            if p.get('note_queries'):
-             img=None
-             for candidate in p['note_queries'][i]:
-              try:img,c=note_photo(candidate+' photograph');break
-              except Exception as e:print('Alternate note image:',e,flush=True)
-             if img is None:raise RuntimeError('No licensed note visual for '+detail)
-            else:img,c=note_photo(q)
-            credits.append(c);scenes.append((p.get('sections',['TOP NOTES','HEART NOTES','BASE NOTES'])[i],detail,line,img,False))
-           scenes.extend([('PERFORMANCE','Longevity & projection',p['performance'],bottle,True),('WHEN TO WEAR','Season & occasion',p['occasion'],bottle,True)])
-           segments=[]
-           for i,(section,detail,line,img,is_bottle) in enumerate(scenes):
-            jpg=work/f'{i}.jpg';visual(img,p,section,detail,is_bottle,jpg);wav=work/f'{i}.wav';speak(line,wav)
+            candidates=list(p.get('note_queries',[[]]*len(p['notes']))[i]) or [v.strip() for v in detail.split(',')]
+            candidates=[v for v in candidates if v];RNG.shuffle(candidates)
+            for candidate in candidates[:5]:
+             try:im,c=note_photo(candidate);break
+             except Exception as e:print('Alternate note:',e,flush=True)
+            else:raise RuntimeError('No fresh note visual for '+detail)
+            credits.append(c);notes.append((p.get('sections',['TOP NOTES','HEART NOTES','BASE NOTES'])[i],detail,line,im))
+           return {'p':p,'bottle':bottle,'notes':notes,'credits':credits}
+          def name(a):return a['p'].get('brand','Lattafa')+' '+a['p']['name']
+          def product_scene(a,kicker=None):
+           p=a['p'];return dict(kind='product',image=a['bottle'],note=a['notes'][0][3],kicker=kicker or 'FRAGRANCE GUIDE',title=p['name'],detail=p.get('brand','Lattafa'),voice=concise(name(a)+'. '+p['profile'],17))
+          def note_scene(a,n):
+           section,detail,line,im=n;return dict(kind='notes',image=im,kicker=a['p']['name'],title=section,detail=detail,voice=concise(line,16))
+          def stat_scene(a):return dict(kind='stats',image=a['notes'][-1][3],kicker=a['p']['name'],title='PERFORMANCE',rows=stat_rows(a['p']),voice=concise(a['p']['performance'],18))
+          def scenes_for(group,fmt):
+           if fmt=='single':
+            a=group[0];return [product_scene(a)]+[note_scene(a,n) for n in a['notes']]+[stat_scene(a),dict(kind='stats',image=a['notes'][0][3],kicker='FINAL VERDICT',title='WOULD YOU WEAR IT?',rows=[('Scent profile',concise(a['p']['profile'],18)),('Occasion',concise(a['p']['occasion'],18))],voice='Would you wear this fragrance? Tell us in the comments.')]
+           out=[]
+           for i,a in enumerate(group):
+            out.append(product_scene(a,'FRAGRANCE MATCHUP' if fmt=='versus' else f'PICK {i+1} / 3'))
+            notes=a['notes'];out.append(dict(kind='notes',image=notes[0][3],kicker=a['p']['name'],title='FRAGRANCE NOTES',detail=' / '.join(n[1] for n in notes),voice=concise('Its listed notes include '+', '.join(n[1] for n in notes)+'.',16)))
+           rows=[]
+           for a in group:
+            sr=stat_rows(a['p']);rows.append((a['p']['name'],sr[0][1]+' / '+sr[1][1]))
+           out.append(dict(kind='stats',image=group[-1]['notes'][-1][3],kicker='LONGEVITY / PROJECTION',title='YOUR PICK?',rows=rows,voice='Which fragrance would you choose? Let us know in the comments.'))
+           return out
+          def render(group,k,fmt):
+           work=CACHE/str(k);work.mkdir(exist_ok=True);scenes=scenes_for(group,fmt);segments=[];durations=[]
+           for i,scene in enumerate(scenes):
+            jpg=work/f'{i}.jpg';visual(scene,jpg);wav=work/f'{i}.wav';speak(scene['voice'],wav)
             with wave.open(str(wav)) as w:spoken=w.getnframes()/w.getframerate()
-            frames=math.ceil((spoken+.25)*FPS);words=line.split();groups=[words[j:j+3] for j in range(0,len(words),3)];off=0;events=[]
-            for g in groups:
-             stop=off+spoken*len(g)/len(words);events.append(f'Dialogue: 0,{timestamp(off)},{timestamp(stop)},Default,,0,0,0,,{{\\pos(540,{1700 if is_bottle else 1625})\\fad(65,50)}}'+' '.join(g));off=stop
-            ass=work/f'{i}.ass';ass.write_text('[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Lato Heavy,70,&H00FFFFFF,&H00FFFFFF,&H00100D0B,&H00000000,-1,0,0,0,100,100,0,0,1,4,2,5,80,80,0,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'+'\n'.join(events)+'\n')
-            seg=work/f'{i}.mp4';vf=f"scale=1440:2560,zoompan=z='1+0.00015*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=1080x1920:fps=30,ass={ass.as_posix()}"
-            if is_bottle:
-             vf=f"ass={ass.as_posix()}"
-             inputs=['-loop','1','-framerate',str(FPS),'-i',jpg]
-            else:inputs=['-i',jpg]
-            # Fixed watermark after zoom and subtitles; same location for all scenes.
-            vf+=",drawtext=fontfile=/usr/share/fonts/truetype/lato/Lato-Heavy.ttf:text=DJsmell:fontsize=43:fontcolor=white@0.94:x=w-tw-80:y=130:shadowcolor=black@0.65:shadowx=2:shadowy=3"
-            ff(*inputs,'-i',wav,'-vf',vf,'-af','apad','-t',frames/FPS,'-c:v','libx264','-preset','veryfast','-crf','21','-threads','2','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','1',seg);segments.append(seg)
-           listing=work/'concat.txt';listing.write_text(''.join(f"file '{s.resolve()}'\n" for s in segments))
-           joined=work/'joined.mp4';dest=OUT/f'{k:02}-{p["handle"]}.mp4'
-           ff('-f','concat','-safe','0','-i',listing,'-c','copy',joined)
+            frames=math.ceil(max(5.25,spoken+1.0)*FPS);dur=frames/FPS;durations.append(dur)
+            seg=work/f'{i}.mp4'
+            vf='scale=1080:1920,setsar=1,format=yuv420p'
+            if scene['kind']=='notes':vf=f"scale=1440:2560,zoompan=z='1+0.00012*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=1080x1920:fps=30,setsar=1,format=yuv420p"
+            vf+=",drawtext=fontfile=/usr/share/fonts/truetype/lato/Lato-Heavy.ttf:text=DJsmell:fontsize=40:fontcolor=white@0.94:x=w-tw-80:y=130:shadowcolor=black@0.65:shadowx=2:shadowy=3"
+            inp=['-i',jpg] if scene['kind']=='notes' else ['-loop','1','-framerate',str(FPS),'-i',jpg]
+            ff(*inp,'-i',wav,'-vf',vf,'-af','adelay=200:all=1,apad','-t',dur,'-c:v','libx264','-preset','veryfast','-crf','21','-threads','2','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','1',seg);segments.append(seg)
+           # Real 0.5 second crossfades for both audio and picture; speech has silence padding.
+           args=[];filters=[];overlap=.5;elapsed=durations[0]
+           for i,seg in enumerate(segments):
+            args+=['-i',seg];filters.append(f'[{i}:v]setpts=PTS-STARTPTS,fps=30,format=yuv420p[v{i}]')
+            filters.append(f'[{i}:a]aresample=48000,asetpts=PTS-STARTPTS[a{i}]')
+           v='v0';a='a0'
+           for i in range(1,len(segments)):
+            nv=f'vx{i}';na=f'ax{i}'
+            filters.append(f'[{v}][v{i}]xfade=transition=fade:duration={overlap}:offset={elapsed-overlap:.6f},fps=30[{nv}]')
+            filters.append(f'[{a}][a{i}]acrossfade=d={overlap}:c1=tri:c2=tri[{na}]');v=nv;a=na;elapsed+=durations[i]-overlap
+           joined=work/'joined.mp4';ff(*args,'-filter_complex_threads','1','-filter_complex',';'.join(filters),'-map',f'[{v}]','-map',f'[{a}]','-c:v','libx264','-preset','veryfast','-threads','2','-crf','21','-pix_fmt','yuv420p','-c:a','aac',joined)
            seconds=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(joined)],text=True).strip())
            bgm=work/'music.wav';music(bgm,seconds)
+           slug='-'.join(a['p']['handle'] for a in group);slug=slug[:180];dest=OUT/f'{k:02}-{fmt}-{slug}.mp4'
            ff('-i',joined,'-i',bgm,'-filter_complex','[0:a]aformat=channel_layouts=stereo,volume=1.0[v];[1:a]volume=0.10[m];[v][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]','-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart',dest)
-           dest.with_suffix('.json').write_text(json.dumps({'title':p.get('brand','Lattafa')+' '+p['name']+' | Fragrance Guide','category':p.get('category','arab'),'script':[s[2] for s in scenes],'brand_source':p.get('brand_source','https://www.lattafa-usa.com/products/'+p['handle']),'performance_source':p['review'],'dataset_attribution':p.get('dataset_source'),'visual_credits':credits,'voice':os.getenv('TTS_VOICE','am_michael'),'music':'Original synthesized ambient instrumental','publication':'Review all photo rights and attribution before publishing. Not a personal wear test. Captions approximate speech timing. #fragrance #perfume'},indent=2,ensure_ascii=False));print(dest,flush=True)
+           credits=[c for a in group for c in a['credits']];title=(' vs '.join(name(a) for a in group) if fmt=='versus' else '3 fragrances to discover' if fmt=='top3' else name(group[0]))
+           dest.with_suffix('.json').write_text(json.dumps(dict(title=title+' | DJsmell',format=fmt,perfumes=[a['p']['handle'] for a in group],script=[s['voice'] for s in scenes],sources=[a['p'].get('review') for a in group],dataset_attribution=[a['p'].get('dataset_source') for a in group],visual_credits=credits,voice=os.getenv('TTS_VOICE','am_michael'),music='Original synthesized ambient instrumental',publication='Preview only until product photo permission and required attribution are confirmed.'),indent=2,ensure_ascii=False));print(dest,flush=True)
           if __name__=='__main__':
-           completed=[];failures=[]
-           target=int(os.environ['CLIP_COUNT'])
-           quotas={'niche':2,'designer':2,'arab':1};counts={k:0 for k in quotas}
-           pools={k:[p for p in CAT if p.get('category','arab')==k] for k in quotas}
-           tried=set()
-           def attempt(p):
-            h=p['handle'];tried.add(h);i=len(completed)+1
+           completed=[];failures=[];target=int(os.environ['CLIP_COUNT']);fmt=os.getenv('VIDEO_FORMAT','mixed')
+           # Avoid previously featured fragrances, even if imported from a second catalog.
+           featured=['Layton','Althair','Sauvage Elixir','Khamrah Qahwa','Sculpture Homme','Sculpture','Torino 21','The Icon','Blue Seduction','Le Beau Le Parfum']
+           excluded={normalized(n) for n in featured};seen_names=set();tried=set()
+           prior=json.loads((ROOT/'djsmell-perfume-keys.json').read_text()) if (ROOT/'djsmell-perfume-keys.json').exists() else []
+           seen_names.update(prior);new_keys=[]
+           def pk(p):return normalized(p.get('brand','Lattafa'))+'|'+normalized(p['name'])
+           def fresh(p):return normalized(p['name']) not in excluded and pk(p) not in seen_names and p['handle'] not in tried
+           pools={c:[p for p in CAT if p.get('category','arab')==c and fresh(p)] for c in ('niche','designer','arab')}
+           for pool in pools.values():RNG.shuffle(pool)
+           def pick(category):
+            order=[category]+[c for c in pools if c!=category]
+            for c in order:
+             while pools[c] and len(tried)<50:
+              p=pools[c].pop()
+              if not fresh(p):continue
+              tried.add(p['handle']);before=PENDING.copy()
+              try:return collect(p)
+              except Exception as e:
+               PENDING.clear();PENDING.update(before);failures.append(p['handle']);print('SKIP',p['name'],repr(e),flush=True)
+            return None
+           formats=(['single','versus','single','top3','single'] if fmt=='mixed' else [fmt]*target)[:target]
+           categories=['niche','designer','arab'];made=0
+           for mode in formats:
+            count={'single':1,'versus':2,'top3':3}[mode];group=[];before=PENDING.copy();keys_before=seen_names.copy()
+            for j in range(count):
+             a=pick(categories[(made+j)%3])
+             if a is None:break
+             group.append(a);seen_names.add(pk(a['p']))
+            if len(group)!=count:
+             PENDING.clear();PENDING.update(before);seen_names=keys_before;continue
             try:
-             render(p,i);completed.append(h);counts[p.get('category','arab')]+=1
-             return True
+             render(group,made+1,mode);made+=1;completed.extend(a['p']['handle'] for a in group);new_keys.extend(pk(a['p']) for a in group)
+             USED.update(PENDING);PENDING.clear()
             except Exception as e:
-             print('Failed:',h,repr(e),flush=True);failures.append(h)
-             for ext in ('.mp4','.json'):(OUT/f'{i:02}-{h}{ext}').unlink(missing_ok=True)
-             return False
-           # First try a balanced batch, then fill gaps using any category. Bound requests per run.
-           for category in ('niche','designer','arab','niche','designer'):
-            attempts=0
-            for p in pools[category]:
-             if p['handle'] in tried:continue
-             if len(tried)>=25 or attempts>=4:break
-             attempts+=1
-             if attempt(p):break
-           for p in CAT:
-            if len(completed)>=target or len(tried)>=25:break
-            if p['handle'] not in tried:attempt(p)
-           print('Category totals:',counts,flush=True)
+             print('Render failed:',repr(e),flush=True);PENDING.clear();PENDING.update(before);seen_names=keys_before
+             for f in OUT.glob(f'{made+1:02}-*'):f.unlink(missing_ok=True)
            (ROOT/'work34-completed.json').write_text(json.dumps(completed))
-           with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'completed={len(completed)}\n')
-           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(f'\nRendered: {len(completed)} / {target}. Failed: {", ".join(failures) or "none"}\n')
+           (ROOT/'work50-note-history.json').write_text(json.dumps(sorted(USED)))
+           (ROOT/'work50-perfume-keys.json').write_text(json.dumps(sorted(set(prior+new_keys))))
+           with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'completed={made}\n')
+           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write(f'\nRendered {made}/{target} clips; {len(completed)} unique perfumes; {len(failures)} skipped.\n')
           PYTHON_CODE
           python scent_files.py
       - uses: actions/upload-artifact@v4
@@ -1489,7 +1601,9 @@ jobs:
           PYTHON_CODE
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add djsmell-generated.json
+          cp work50-note-history.json djsmell-note-history.json
+          cp work50-perfume-keys.json djsmell-perfume-keys.json
+          git add djsmell-generated.json djsmell-note-history.json djsmell-perfume-keys.json
           git commit -m 'Record completed DJsmell reviews [skip ci]'
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
